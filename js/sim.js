@@ -21,6 +21,7 @@ class Game {
     this.nextId = 1; this.time = 0; this.tick = 0;
     this.res = { wood: START.wood, stone: START.stone, iron: START.iron, coin: START.coin };
     this.research = {}; this.flareCd = 0;
+    this.uup = {}; for (const k in UNITS) this.uup[k] = { arms: 0, armour: 0 };
     this.bgrid = new Int32Array(N * N);
     this.flowDist = new Float32Array(N * N); this.flowNext = new Int32Array(N * N).fill(-1); this.flowDirty = true; this.flowT = 0;
     this.lit = new Uint8Array(N * N); this.lightDirty = true;
@@ -91,8 +92,8 @@ class Game {
   }
   addUnit(kind, x, y, side) {
     const d = UNITS[kind];
-    let hp = d.hp; if (this.has('drill')) hp *= 1.25;
-    const u = { id: this.nextId++, cls: 'unit', z: false, kind, side, x, y, hp, maxhp: hp, face: 1, anim: Math.random() * 6, moving: false, lunge: 0, hitFlash: 0, cd: 0, tid: 0, order: { type: 'idle' }, path: null, anchor: { x, y }, scanT: Math.random() * 0.3 };
+    const u = { id: this.nextId++, cls: 'unit', z: false, kind, side, x, y, hp: 1, maxhp: 1, rank: 0, kills: 0, face: 1, anim: Math.random() * 6, moving: false, lunge: 0, hitFlash: 0, cd: 0, tid: 0, order: { type: 'idle' }, path: null, anchor: { x, y }, scanT: Math.random() * 0.3 };
+    u.hp = u.maxhp = this.uMaxHp(u);
     this.ents.set(u.id, u); this.units.push(u);
     return u;
   }
@@ -148,6 +149,7 @@ class Game {
     if (b.kind === 'hall' || b.side !== 0) return;
     const d = BUILDINGS[b.kind];
     this.refund(d.cost, b.built >= 1 ? 0.4 * b.hp / b.maxhp : 0.9);
+    if (b.spent) this.refund(b.spent, 0.3);
     this.fx.push({ t: 'collapse', x: b.x + b.w / 2, y: b.y + b.h / 2, small: b.w === 1 });
     this.snd.push('crumble');
     this.remove(b);
@@ -159,7 +161,7 @@ class Game {
     this.pay(R.cost); this.research[key] = true;
     if (key === 'stakes') for (const b of this.blds) if (b.kind === 'palisade') { b.maxhp *= 1.5; b.hp *= 1.5; }
     if (key === 'cottages') for (const b of this.blds) if (b.kind === 'shack') { b.maxhp *= 1.6; b.hp *= 1.6; }
-    if (key === 'drill') for (const u of this.units) if (!u.z) { u.maxhp *= 1.25; u.hp *= 1.25; }
+    if (key === 'drill') for (const u of this.units) if (!u.z) this.refreshUnit(u);
     if (key === 'oil') this.lightDirty = true;
     this.snd.push('research');
     this.alerts.push({ msg: `${R.name} learned.`, kind: 'good' });
@@ -182,6 +184,118 @@ class Game {
   cancelTrain(b, i) {
     const q = b.queue[i]; if (!q) return;
     this.refund(UNITS[q.kind].cost, 1); b.queue.splice(i, 1);
+  }
+  // ── upgrades ──────────────────────────────────────────
+  // combined effect of a building's bought tiers on one stat
+  bmod(b, key) {
+    const add = BUP_ADD.includes(key); let v = add ? 0 : 1;
+    const tiers = BUP[b.kind]; if (!tiers || !b.lv) return v;
+    for (let i = 0; i < b.lv; i++) { const t = tiers[i][key]; if (t != null) v = add ? v + t : v * t; }
+    return v;
+  }
+  bMaxHp(b) {
+    let hp = BUILDINGS[b.kind].hp;
+    if (b.kind === 'palisade' && this.has('stakes')) hp *= 1.5;
+    if (b.kind === 'shack' && this.has('cottages')) hp *= 1.6;
+    return hp * this.bmod(b, 'hp');
+  }
+  hallLv() { return this.hall ? this.hall.lv || 0 : 0; }
+  // the connected run of finished wall of the same kind and tier
+  wallLine(b) {
+    const out = [], seen = new Set([b.id]), st = [b];
+    while (st.length && out.length < 80) {
+      const c = st.pop(); out.push(c);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const n = this.bAt(c.x + dx, c.y + dy);
+        if (n && !seen.has(n.id) && n.kind === b.kind && (n.lv || 0) === (b.lv || 0) && n.built >= 1 && !n.up) { seen.add(n.id); st.push(n); }
+      }
+    }
+    return out;
+  }
+  upgradeInfo(b) {
+    const tiers = BUP[b.kind]; if (!tiers || b.side !== 0) return null;
+    const lv = b.lv || 0; if (lv >= tiers.length) return { max: true, lv };
+    const tier = tiers[lv], d = BUILDINGS[b.kind];
+    const segs = d.wall && !d.gate && b.built >= 1 && !b.up ? this.wallLine(b) : [b], n = segs.length;
+    let err = '';
+    if (b.built < 1) err = 'Still being built';
+    else if (b.up) err = 'Already upgrading';
+    else if (lv >= 1 && b.kind !== 'hall' && this.hallLv() < 1) err = `Needs a ${BUP.hall[0].name}`;
+    else if (!this.canAfford(tier.cost, n)) err = 'Not enough ' + RES.filter(k => (tier.cost[k] || 0) * n > this.res[k]).map(k => RES_NAME[k].toLowerCase()).join(' and ');
+    return { tier, lv, segs, n, err };
+  }
+  upgrade(b) {
+    const I = this.upgradeInfo(b);
+    if (!I) return 'This can’t be upgraded';
+    if (I.max) return 'Fully upgraded';
+    if (I.err) return I.err;
+    this.pay(I.tier.cost, I.n);
+    for (const s of I.segs) {
+      s.up = { t: 0, total: I.tier.time };
+      s.spent = s.spent || {};
+      for (const k in I.tier.cost) s.spent[k] = (s.spent[k] || 0) + I.tier.cost[k];
+    }
+    this.snd.push('place');
+    return '';
+  }
+  finishUpgrade(b) {
+    const tier = BUP[b.kind][b.lv || 0], old = b.maxhp;
+    b.lv = (b.lv || 0) + 1; b.up = null;
+    const m = this.bMaxHp(b); b.maxhp = m; b.hp = Math.min(m, b.hp + (m - old));
+    this.lightDirty = true; this.flowDirty = true; this.updateEcon();
+    this.fx.push({ t: 'done', x: b.x + b.w / 2, y: b.y + b.h / 2, small: b.w === 1 });
+    const d = BUILDINGS[b.kind];
+    if (!d.wall || d.gate) { this.snd.push('research'); this.alerts.push({ msg: `${d.name} upgraded: ${tier.name}.`, kind: 'good', x: b.x + b.w / 2, y: b.y + b.h / 2 }); }
+    else if (this.tick !== this.wallUpTick) { this.wallUpTick = this.tick; this.snd.push('built'); }
+  }
+  // fighters: bought upgrades by kind, and the ranks each one earns
+  umod(kind, key) {
+    const add = UUP_ADD.includes(key); let v = add ? 0 : 1;
+    const U = UUP[kind], have = this.uup[kind]; if (!U) return v;
+    for (const tr in U) for (let i = 0; i < (have[tr] || 0); i++) { const t = U[tr][i][key]; if (t != null) v = add ? v + t : v * t; }
+    return v;
+  }
+  rankMul(u) { return RANKS[u.rank || 0].mul; }
+  uMaxHp(u) { return UNITS[u.kind].hp * (this.has('drill') ? 1.25 : 1) * this.umod(u.kind, 'hp') * this.rankMul(u); }
+  uDmg(u) { return UNITS[u.kind].dmg * (this.has('drill') ? 1.15 : 1) * this.umod(u.kind, 'dmg') * this.rankMul(u); }
+  uRange(u) { return UNITS[u.kind].range + this.umod(u.kind, 'range'); }
+  uCd(u) { return UNITS[u.kind].cd * this.umod(u.kind, 'cd'); }
+  uArmor(u) { return (UNITS[u.kind].armor || 0) + this.umod(u.kind, 'armor'); }
+  uNoise(u) { return UNITS[u.kind].noise * this.umod(u.kind, 'noise') * (this.has('muffle') ? 0.5 : 1); }
+  refreshUnit(u) { const m = this.uMaxHp(u); u.hp = Math.min(m, u.hp * m / u.maxhp); u.maxhp = m; }
+  credit(u) {
+    u.kills = (u.kills || 0) + 1;
+    let r = u.rank || 0;
+    while (r + 1 < RANKS.length && u.kills >= RANKS[r + 1].kills) r++;
+    if (r > (u.rank || 0)) {
+      u.rank = r; this.refreshUnit(u); u.hp = Math.min(u.maxhp, u.hp + u.maxhp * 0.3);
+      this.fx.push({ t: 'text', x: u.x, y: u.y, s: RANKS[r].name + '!', c: '#ffd88a' });
+      this.alerts.push({ msg: `A ${UNITS[u.kind].name} is now ${RANKS[r].name === 'Elite' ? 'an' : 'a'} ${RANKS[r].name}.`, kind: 'good', x: u.x, y: u.y });
+      this.snd.push('ready');
+    }
+  }
+  barracksLv() { let m = -1; for (const b of this.blds) if (b.kind === 'barracks' && b.side === 0 && b.built >= 1) m = Math.max(m, b.lv || 0); return m; }
+  unitUpInfo(kind, track) {
+    const tiers = UUP[kind] && UUP[kind][track]; if (!tiers) return null;
+    const lv = this.uup[kind][track] || 0; if (lv >= tiers.length) return { max: true, lv };
+    const tier = tiers[lv], bl = this.barracksLv(), d = UNITS[kind];
+    let err = '';
+    if (bl < 0) err = 'Needs a finished Barracks';
+    else if (d.needs && !this.has(d.needs)) err = `Needs ${RESEARCH[d.needs].name}`;
+    else if (lv >= 1 && bl < 1) err = `Needs a ${BUP.barracks[0].name}`;
+    else if (!this.canAfford(tier.cost)) err = 'Not enough ' + RES.filter(k => (tier.cost[k] || 0) > this.res[k]).map(k => RES_NAME[k].toLowerCase()).join(' and ');
+    return { tier, lv, err };
+  }
+  buyUnitUp(kind, track) {
+    const I = this.unitUpInfo(kind, track);
+    if (!I) return 'No such upgrade';
+    if (I.max) return 'Fully upgraded';
+    if (I.err) return I.err;
+    this.pay(I.tier.cost); this.uup[kind][track]++;
+    for (const u of this.units) if (!u.z && u.kind === kind) this.refreshUnit(u);
+    this.snd.push('research');
+    this.alerts.push({ msg: `${I.tier.name}: ${I.tier.desc}`, kind: 'good' });
+    return '';
   }
   flare(x, y) {
     if (this.flareCd > 0) return 'The flare gun is reloading';
@@ -283,10 +397,11 @@ class Game {
   terrBlock(x, y) { if (!this.inb(x, y)) return true; const t = this.terr[y * this.N + x]; return t === T.WATER || t === T.CRAG; }
 
   // ── light, economy, sight ─────────────────────────────
+  bRange(b) { const d = BUILDINGS[b.kind]; return d.atk ? d.atk.range + this.bmod(b, 'range') + (b.kind === 'tower' && this.has('fletching') ? 1 : 0) : 0; }
   lightRadius(b) {
     const d = BUILDINGS[b.kind]; if (!d || !d.light) return 0;
     if (b.kind !== 'hall' && b.built < 1) return 0;
-    return d.light + (this.has('oil') && (b.kind === 'lamp' || b.kind === 'hall') ? 2 : 0);
+    return d.light + this.bmod(b, 'light') + (this.has('oil') && (b.kind === 'lamp' || b.kind === 'hall') ? 2 : 0);
   }
   updateLight() {
     const N = this.N; this.lit.fill(0);
@@ -308,7 +423,7 @@ class Game {
     for (const b of this.blds) {
       if (b.side !== 0 || b.built < 1) continue;
       const d = BUILDINGS[b.kind];
-      if (d.pop) pop += b.kind === 'shack' && cott ? 6 : d.pop;
+      if (d.pop) pop += (b.kind === 'shack' && cott ? 6 : d.pop) + this.bmod(b, 'pop');
       if (d.workers) need += d.workers;
     }
     const eff = need ? Math.min(1, pop / need) : 1;
@@ -317,11 +432,13 @@ class Game {
       if (b.side !== 0 || b.built < 1) continue;
       const d = BUILDINGS[b.kind];
       if (d.food > 0) {
-        let f = d.food; if (d.foodPer) f = Math.min(d.foodMax, f + d.foodPer * b.nearCount);
+        let f = d.food; if (d.foodPer) f = Math.min(d.foodMax + this.bmod(b, 'foodMax'), f + d.foodPer * b.nearCount);
+        f *= this.bmod(b, 'food');
         food += d.workers ? f * eff : f;
       } else if (d.food < 0) foodUse -= d.food;
-      if (d.prod) for (const k in d.prod) rate[k] += d.prod[k];
-      if (d.per) for (const k in d.per) rate[k] += d.per[k] * b.nearCount * eff;
+      const pm = this.bmod(b, 'prod');
+      if (d.prod) for (const k in d.prod) rate[k] += d.prod[k] * pm;
+      if (d.per) for (const k in d.per) rate[k] += d.per[k] * b.nearCount * eff * pm;
     }
     for (const u of this.units) if (!u.z) foodUse += UNITS[u.kind].food;
     Object.assign(E, { pop, need, eff, food: Math.floor(food), foodUse, rate });
@@ -410,7 +527,8 @@ class Game {
     const d = defOf(e);
     let a = amt;
     if (e.cls === 'bld' && src && src.z) a *= (ZOMBIES[src.kind].bld || 1);
-    a = Math.max(1, a - (d.armor || 0));
+    const arm = e.cls === 'bld' ? (d.armor || 0) + (e.side === 0 ? this.bmod(e, 'armor') : 0) : e.z ? (d.armor || 0) : this.uArmor(e);
+    a = Math.max(1, a - arm);
     e.hp -= a; e.hitFlash = 0.12; if (e.cls === 'unit') e.lastHit = this.time;
     if (e.cls === 'bld') {
       e.lastHit = this.time;
@@ -425,6 +543,7 @@ class Game {
       this.fx.push({ t: 'death', x: e.x, y: e.y, kind: e.kind, z: e.z });
       if (e.z) {
         this.stats.kills++;
+        if (src && src.cls === 'unit' && !src.z && src.hp > 0) this.credit(src);
         if (e.kind === 'bloater') this.burst(e);
         if (e.kind === 'abomination') { this.alerts.push({ msg: 'The Abomination is down!', kind: 'good' }); this.snd.push('boom'); }
         this.snd.push('splat');
@@ -644,10 +763,11 @@ class Game {
     }
     // dawn mends what the night broke
     if (this.phase === 'day' && b.hp < b.maxhp && this.time - b.lastHit > 6) b.hp = Math.min(b.maxhp, b.hp + b.maxhp * 0.02 * dt);
+    if (b.up) { b.up.t += dt; if (b.up.t >= b.up.total) this.finishUpgrade(b); }
     if (b.infect > 0) b.infect = Math.max(0, b.infect - dt * 0.04);
-    if (d.noise && this.tick % 60 === b.id % 60) this.noise(b.x + 1, b.y + 1, d.noise, false);
+    if (d.noise && this.tick % 60 === b.id % 60) this.noise(b.x + 1, b.y + 1, d.noise * this.bmod(b, 'noise'), false);
     if (d.trap) {
-      const pulse = this.tick % 15 === 0, dmg = (this.has('stakes') ? 26 : 13) * 0.5;
+      const pulse = this.tick % 15 === 0, dmg = (this.has('stakes') ? 26 : 13) * 0.5 * this.bmod(b, 'dmg');
       this.near(b.x + 0.5, b.y + 0.5, 1.2, z => {
         if (!z.z || z.flier || (z.x | 0) !== b.x || (z.y | 0) !== b.y) return;
         z.slow = 0.3;
@@ -660,7 +780,7 @@ class Game {
       b.cd -= dt * this.econ.eff;
       if (b.cd <= 0) {
         const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-        let range = d.atk.range + (b.kind === 'tower' && this.has('fletching') ? 1 : 0);
+        let range = this.bRange(b);
         let best = null, bd = range * range;
         this.near(cx, cy, range, z => {
           if (!z.z || z.hp <= 0) return;
@@ -668,19 +788,22 @@ class Game {
           if (dd < bd) { bd = dd; best = z; }
         });
         if (best) {
-          let dmg = d.atk.dmg * (b.kind === 'tower' && this.has('fletching') ? 1.4 : 1);
-          this.shoot(b, best, dmg, d.atk.proj, d.atk.splash ? { splash: d.atk.splash } : null);
+          const dmg = d.atk.dmg * (b.kind === 'tower' && this.has('fletching') ? 1.4 : 1) * this.bmod(b, 'dmg');
+          const splash = (d.atk.splash || 0) * this.bmod(b, 'splash') + this.bmod(b, 'splashR');
+          const ex = splash ? { splash } : {}; if (b.kind === 'tower' && b.lv >= 2) ex.fire = true;
+          this.shoot(b, best, dmg, d.atk.proj, ex);
           this.noise(cx, cy, d.atk.noise, false);
-          b.cd = d.atk.cd; b.face = best.x - best.y > cx - cy ? 1 : -1;
+          b.cd = d.atk.cd * this.bmod(b, 'cd'); b.face = best.x - best.y > cx - cy ? 1 : -1;
         } else b.cd = 0.2;
       }
     }
     if (b.kind === 'barracks' && b.queue.length) {
-      const q = b.queue[0]; q.t += dt;
+      const q = b.queue[0]; q.t += dt * this.bmod(b, 'train');
       if (q.t >= q.total) {
         b.queue.shift();
         const p = this.freeNear(b.x + 1, b.y + b.h + 0.5);
         const u = this.addUnit(q.kind, p.x, p.y, 0);
+        const vet = this.bmod(b, 'vet'); if (vet) { u.rank = Math.min(RANKS.length - 1, vet); this.refreshUnit(u); u.hp = u.maxhp; }
         this.stats.fighters++;
         if (b.rally) this.order([u.id], 'amove', b.rally.x, b.rally.y);
         this.snd.push('ready'); this.updateEcon();
@@ -744,21 +867,20 @@ class Game {
   }
   attackTick(u, tgt, dt) { // returns true while engaged
     const d = defOf(u);
-    let range = d.range;
+    const range = u.z ? d.range : this.uRange(u);
     const g = this.gap(u, tgt);
     if (g > range) return false;
     u.moving = false;
     const tx = tgt.cls === 'bld' ? tgt.x + tgt.w / 2 : tgt.x, ty = tgt.cls === 'bld' ? tgt.y + tgt.h / 2 : tgt.y;
     if (Math.abs((tx - u.x) - (ty - u.y)) > 0.05) u.face = (tx - u.x) - (ty - u.y) > 0 ? 1 : -1;
     if (u.cd <= 0) {
-      let dmg = d.dmg;
-      if (!u.z && this.has('drill')) dmg *= 1.15;
-      u.cd = d.cd * (0.9 + Math.random() * 0.2);
+      const dmg = u.z ? d.dmg : this.uDmg(u);
+      u.cd = (u.z ? d.cd : this.uCd(u)) * (0.9 + Math.random() * 0.2);
       u.lunge = 0.18;
       if (d.proj) this.shoot(u, tgt, dmg, d.proj);
       else if (u.kind === 'bloater') { this.kill(u, null); return true; }
       else { this.damage(tgt, dmg, u); this.fx.push({ t: 'hit', x: tx, y: ty, z: u.z }); this.snd.push(u.z ? 'claw' : 'stab'); }
-      if (!u.z && d.noise) this.noise(u.x, u.y, d.noise * (this.has('muffle') ? 0.5 : 1), false);
+      if (!u.z && d.noise) this.noise(u.x, u.y, this.uNoise(u), false);
     }
     return true;
   }
@@ -774,8 +896,8 @@ class Game {
     u.scanT -= dt;
     if (u.scanT <= 0 && o.type !== 'move') {
       u.scanT = 0.25;
-      if (!tgt || (o.type !== 'attack' && this.gap(u, tgt) > d.range)) {
-        const r = o.type === 'hold' ? d.range + 0.6 : this.sightOf(u);
+      if (!tgt || (o.type !== 'attack' && this.gap(u, tgt) > this.uRange(u))) {
+        const r = o.type === 'hold' ? this.uRange(u) + 0.6 : this.sightOf(u);
         const e = this.nearestEnemy(u, r, z => this.vis[this.idx(z.x | 0, z.y | 0)]);
         if (e) { tgt = e; u.tid = e.id; }
         else if (o.type !== 'attack') { tgt = null; u.tid = 0; }
@@ -903,7 +1025,7 @@ class Game {
   // infection builds with every claw at the door, but never faster than ~8 seconds to turn
   infect(b, amt) {
     if (b.infTick !== this.tick) { b.infTick = this.tick; b.infAdd = 0; }
-    const room = SIM_DT * 0.125 - b.infAdd; if (room <= 0) return;
+    const room = SIM_DT * 0.125 * this.bmod(b, 'infect') - b.infAdd; if (room <= 0) return;
     const a = Math.min(room, amt); b.infAdd += a; b.infect = Math.min(1, b.infect + a);
     if (b.infect > 0.5 && !b.infWarned) { b.infWarned = true; this.alerts.push({ msg: 'A Shack is being overrun. Clear the dead off it!', kind: 'bad', x: b.x + 1, y: b.y + 1, ping: true }); this.snd.push('alarm'); }
     if (b.infect < 0.2) b.infWarned = false;
@@ -955,7 +1077,7 @@ class Game {
           this.fx.push({ t: 'blast', x: p.tx, y: p.ty, small: true, c: '#e8d8b0' });
           this.near(p.tx, p.ty, p.splash + 0.5, z => { if (z.z && dist(z.x, z.y, p.tx, p.ty) < p.splash) this.damage(z, z.id === p.tid ? p.dmg : p.dmg * 0.6, null); });
         } else if (t && t.hp > 0) {
-          this.damage(t, p.dmg, src.z ? src : null);
+          this.damage(t, p.dmg, src.z || src.cls === 'unit' ? src : null);
           if (p.kind === 'bile') { this.fx.push({ t: 'splash', x: p.tx, y: p.ty }); if (t.cls === 'bld' && BUILDINGS[t.kind] && BUILDINGS[t.kind].house) this.infect(t, 0.03); }
           else this.fx.push({ t: 'hit', x: p.tx, y: p.ty, z: false });
         }

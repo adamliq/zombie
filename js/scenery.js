@@ -357,6 +357,93 @@
   };
   const flag = (c, x, y, h, t, col = COLORS.me) => banner(c, x, y, h, col, t, 1, 13);
 
+
+  // ── what upgrades look like ──
+  const brazier = (R, c, x, y, t, s = 1) => {
+    poly(c, [x - 6 * s, y - 6 * s, x + 6 * s, y - 6 * s, x + 3.5 * s, y, x - 3.5 * s, y], '#3a3434', INK, 0.8);
+    line(c, [x - 2 * s, y, x - 3 * s, y + 6 * s], '#3a3434', 1.4); line(c, [x + 2 * s, y, x + 3 * s, y + 6 * s], '#3a3434', 1.4);
+    const f = Math.sin(t * 9 + x) * 1.5;
+    poly(c, [x - 5 * s, y - 6 * s, x - 2 * s + f * 0.4, y - 13 * s, x + f, y - 17 * s - f, x + 2.5 * s, y - 12 * s, x + 5 * s, y - 6 * s], '#ff9a3a', null);
+    poly(c, [x - 2.5 * s, y - 6 * s, x + f * 0.3, y - 12 * s, x + 2.5 * s, y - 6 * s], '#ffe08a', null);
+    glow(c, x, y - 9 * s, 22 * s + R.g.dark * 26 * s, '#ff9a40', 0.3 + R.g.dark * 0.4);
+    if (Math.random() < 0.08) R.parts.push({ x: x + (Math.random() - 0.5) * 6, y: y - 14 * s, vx: (Math.random() - 0.5) * 8, vy: -24, life: 0.8, max: 0.8, c: '#ffb050', r: 1.2 });
+  };
+  const turret = (c, x, y, h) => {
+    box(c, x, y, 10, 5, h, sh(STONE, -0.35), STONE, sh(STONE, 0.2)); courses(c, x, y, 10, 5, h, 7, 'rgba(0,0,0,0.26)');
+    for (const [dx, dy] of [[-7, 0], [0, 3.5], [7, 0], [0, -3.5]]) box(c, x + dx, y - h + dy, 2.6, 1.3, 4, sh(STONE, -0.35), STONE, sh(STONE, 0.25));
+  };
+  const crateStack = (c, x, y) => {
+    box(c, x, y, 5, 2.5, 5, WOODD, WOOD, WOODL); box(c, x + 9, y + 2, 5, 2.5, 5, WOODD, WOOD, WOODL); box(c, x + 4, y - 4, 5, 2.5, 5, WOODD, WOOD, WOODL);
+    line(c, [x - 5, y - 2.5, x, y], 'rgba(0,0,0,0.3)', 0.6);
+  };
+  const stack = (R, c, x, y, h) => { box(c, x, y, 3.5, 1.8, h, '#4a4444', '#6a6262', '#3a3434'); if (Math.random() < 0.1) R.parts.push({ x: x + (Math.random() - 0.5) * 3, y: y - h - 2, vx: 6 + Math.random() * 4, vy: -18, life: 2, max: 2, c: 'rgba(200,200,205,0.4)', r: 3.5, smoke: true }); };
+  const tierDeco = (R, ctx, b, x, y, t, dark) => {
+    const lv = b.lv || 0, win = dark ? '#ffcf6a' : '#3a3036';
+    switch (b.kind) {
+      case 'hall': {
+        turret(ctx, x - 82, y + 6, 40); turret(ctx, x + 82, y + 4, 40);
+        if (lv >= 2) { brazier(R, ctx, x - 82, y - 38, t, 1.1); brazier(R, ctx, x + 82, y - 40, t + 1, 1.1); ell(ctx, x + 4, y - 132, 3, 3, '#f0c050', INK, 0.8); flag(ctx, x - 2, y - 92, 30, t + 2); }
+        break;
+      }
+      case 'shack': {
+        const yy = y - 2, H = 20;
+        // shutters by the windows
+        for (const [face, f0, f1] of [[leftFace, 0.18, 0.34], [rightFace, 0.35, 0.55]]) {
+          opening(ctx, face, x, yy, 42, 21, f0 - 0.07, f0 - 0.01, 8, 15, COLORS.me.dark);
+          opening(ctx, face, x, yy, 42, 21, f1 + 0.01, f1 + 0.07, 8, 15, COLORS.me.dark);
+        }
+        if (lv >= 2) {
+          for (const face of [leftFace, rightFace]) { const a = face(x, yy, 42, 21, 0, 0), b2 = face(x, yy, 42, 21, 1, 0), c2 = face(x, yy, 42, 21, 1, 6), d = face(x, yy, 42, 21, 0, 6); poly(ctx, [...a, ...b2, ...c2, ...d], face === leftFace ? sh(STONE, -0.3) : STONE, INK, 0.8); }
+          for (const [face, f0, f1] of [[leftFace, 0.18, 0.34], [rightFace, 0.35, 0.55]]) for (let q = 1; q < 3; q++) { const a = face(x, yy, 42, 21, lerp(f0, f1, q / 3), 8), b2 = face(x, yy, 42, 21, lerp(f0, f1, q / 3), 15); line(ctx, [...a, ...b2], '#3a3434', 1.1); }
+        }
+        // rain barrel
+        box(ctx, x + 30, y + 4, 4, 2, 7, '#5a4030', '#7a5a3e', '#3a5a6a');
+        break;
+      }
+      case 'farm': {
+        const a = R.w2b(b.x + 0.05, b.y + 2.95), b2 = R.w2b(b.x + 2.95, b.y + 2.95);
+        line(ctx, [a.x, a.y, b2.x, b2.y], '#2a3a44', 3.2); line(ctx, [a.x, a.y - 0.6, b2.x, b2.y - 0.6], '#4a8aa6', 1.8);
+        const w = R.w2b(b.x + 0.4, b.y + 2.6); ell(ctx, w.x, w.y, 5, 2.6, STONE); ell(ctx, w.x, w.y - 0.5, 3, 1.4, '#2a4a5a', null); line(ctx, [w.x - 4, w.y, w.x - 4, w.y - 10, w.x + 4, w.y - 10, w.x + 4, w.y], WOODD, 1.4);
+        if (lv >= 2) {
+          const sp = R.w2b(b.x + 2.6, b.y + 0.3);
+          poly(ctx, [sp.x - 7, sp.y, sp.x - 7, sp.y - 26, sp.x + 7, sp.y - 26, sp.x + 7, sp.y], '#9a9a90', INK, 0.9);
+          ell(ctx, sp.x, sp.y, 7, 3, '#9a9a90'); poly(ctx, [sp.x - 8, sp.y - 26, sp.x, sp.y - 36, sp.x + 8, sp.y - 26], '#6a5a4a', INK, 0.9);
+          for (let k = 1; k < 4; k++) line(ctx, [sp.x - 7, sp.y - k * 6.5, sp.x + 7, sp.y - k * 6.5], 'rgba(0,0,0,0.25)', 0.8);
+        }
+        break;
+      }
+      case 'hunter': { crateStack(ctx, x - 34, y + 10); for (let k = 0; k < 2; k++) poly(ctx, [x + 4 + k * 6, y - 16, x + 9 + k * 6, y - 16, x + 8 + k * 6, y - 6, x + 5 + k * 6, y - 6], '#8a6a48', INK, 0.6); break; }
+      case 'sawmill': case 'quarry': case 'mine': {
+        crateStack(ctx, x + 18, y + 12);
+        if (lv >= 2) {
+          if (b.kind === 'quarry') for (let k = 0; k < 3; k++) { const kx = x - 30 + k * 6, ky = y - 2 + (k % 2) * 3; box(ctx, kx, ky, 3, 1.5, 6, '#7a2a22', '#a03a2e', '#5a2a22'); }
+          else stack(R, ctx, b.kind === 'mine' ? x + 20 : x - 24, b.kind === 'mine' ? y - 18 : y - 22, 26);
+        }
+        break;
+      }
+      case 'lamp': brazier(R, ctx, x, y - 38, t, 0.8); break;
+      case 'tower': {
+        const hh = 46, ax = x - 10, ay = y - hh - 6;
+        ell(ctx, ax, ay - 12, 3.4, 3.6, '#c8946a'); poly(ctx, [ax - 4, ay - 9, ax + 4, ay - 9, ax + 3.5, ay, ax - 3.5, ay], COLORS.me.dark);
+        line(ctx, [ax - (b.face || 1) * 6, ay - 16, ax - (b.face || 1) * 6, ay - 2], '#6a4a2a', 1.4);
+        if (lv >= 2) brazier(R, ctx, x + 16, y - hh - 2, t, 0.7);
+        break;
+      }
+      case 'ballista': {
+        if (lv >= 2) {
+          box(ctx, x - 30, y + 4, 9, 4.5, 7, WOODD, WOOD, WOODL);
+          for (let k = 0; k < 3; k++) { const by = y - 4 - k * 2.4; line(ctx, [x - 40, by + 3, x - 20, by - 3], INK, 2.6); line(ctx, [x - 40, by + 3, x - 20, by - 3], WOODL, 1.4); poly(ctx, [x - 20, by - 4.6, x - 15, by - 4.6, x - 20, by - 1.4], '#9aa0a8', INK, 0.6); }
+        }
+        break;
+      }
+      case 'barracks': {
+        for (let k = 0; k < 5; k++) { const p = R.w2b(b.x + 0.15 + k * 0.6, b.y + 2.95); line(ctx, [p.x, p.y, p.x, p.y - 10], WOODD, 2); if (k) { const q = R.w2b(b.x + 0.15 + (k - 1) * 0.6, b.y + 2.95); line(ctx, [q.x, q.y - 7, p.x, p.y - 7], WOOD, 1.4); } }
+        if (lv >= 2) { turret(ctx, x - 62, y - 6, 48); flag(ctx, x - 62, y - 56, 26, t + 1); }
+        break;
+      }
+    }
+  };
+
   Renderer.prototype.drawBld = function (ctx, b, c, t) {
     const R = this, x = c.x, y = c.y, n = this.g.dark, me = COLORS.me;
     const dark = n > 0.25;
@@ -494,6 +581,7 @@
           poly(ctx, [pa.x, pa.y - 2, pb.x, pb.y - 2, pb.x, pb.y - 24, pa.x, pa.y - 24], WOOD, INK, 1);
           for (let k = 1; k < 5; k++) { const f = k / 5; line(ctx, [lerp(pa.x, pb.x, f), lerp(pa.y, pb.y, f) - 2, lerp(pa.x, pb.x, f), lerp(pa.y, pb.y, f) - 24], WOODD, 0.8); }
           line(ctx, [pa.x, pa.y - 8, pb.x, pb.y - 18], '#3a2a1a', 2.2);
+          if (b.lv) for (const z of [6, 19]) line(ctx, [pa.x, pa.y - z, pb.x, pb.y - z], '#5a5e66', 2.4);
         } else {
           poly(ctx, [pa.x, pa.y - 2, pa.x - 6, pa.y + 4, pa.x - 6, pa.y - 18, pa.x, pa.y - 24], WOOD, INK, 1);
         }
@@ -503,7 +591,7 @@
       }
       case 'spikes': {
         this.diamond(ctx, b.x + 0.12, b.y + 0.12, 0.76, 0.76); ctx.fillStyle = '#2a1e16'; ctx.fill();
-        for (let k = 0; k < 9; k++) { const u = 0.25 + (k % 3) * 0.25, v = 0.25 + Math.floor(k / 3) * 0.25, p = this.w2b(b.x + u, b.y + v); poly(ctx, [p.x - 2, p.y, p.x + 2, p.y, p.x + 0.5, p.y - 9], k % 2 ? '#a08a70' : '#c8b090', INK, 0.6); }
+        for (let k = 0; k < 9; k++) { const u = 0.25 + (k % 3) * 0.25, v = 0.25 + Math.floor(k / 3) * 0.25, p = this.w2b(b.x + u, b.y + v); poly(ctx, [p.x - 2, p.y, p.x + 2, p.y, p.x + 0.5, p.y - (b.lv ? 11 : 9)], b.lv ? (k % 2 ? '#6a6e74' : '#8a8e94') : k % 2 ? '#a08a70' : '#c8b090', INK, 0.6); if (b.lv) line(ctx, [p.x - 1.6, p.y - 5, p.x + 1.8, p.y - 6], '#5a2a22', 0.9); }
         break;
       }
       case 'tower': {
@@ -530,7 +618,7 @@
         box(ctx, x, yy, 8, 4, 8, WOODD, WOOD, WOODL);
         ctx.save(); ctx.translate(x, yy - 12); ctx.scale(f, 1);
         line(ctx, [-16, 4, 18, -6], INK, 5); line(ctx, [-16, 4, 18, -6], WOODL, 3);
-        ctx.beginPath(); ctx.moveTo(10, -18); ctx.quadraticCurveTo(22, -6, 10, 8); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke(); ctx.strokeStyle = '#5a4030'; ctx.lineWidth = 2.4; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(10, -18); ctx.quadraticCurveTo(22, -6, 10, 8); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke(); ctx.strokeStyle = b.lv ? '#8a9098' : '#5a4030'; ctx.lineWidth = 2.4; ctx.stroke();
         const pull = clamp(b.cd / 2.4, 0, 1) * 6;
         line(ctx, [10, -18, 2 - pull, -3, 10, 8], '#e8e0d0', 0.8);
         if (b.cd < 1.6) line(ctx, [2 - pull, -3, 22, -8], '#a0a0a8', 2);
@@ -566,11 +654,12 @@
         break;
       }
     }
+    if (b.lv && b.side === 0) tierDeco(this, ctx, b, x, y, t, dark);
   };
 
   // walls knit to their neighbours: each tile draws a post, plus half-runs toward each walled neighbour
   Renderer.prototype.drawWall = function (ctx, b, x, y) {
-    const g = this.g, stone = b.kind === 'stonewall';
+    const g = this.g, stone = b.kind === 'stonewall', lv = b.lv || 0;
     const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => { const o = g.bAt(b.x + dx, b.y + dy); return o && o.side === 0 && BUILDINGS[o.kind].wall; });
     // draw far runs first so near ones overlap
     const runs = nb.map(([dx, dy]) => ({ dx, dy, d: dx + dy })).sort((a, c) => a.d - c.d);
@@ -585,17 +674,24 @@
         poly(ctx, [a1, b1, a2, b2, a2, b2 - h, a1, b1 - h], sh(STONE, -0.32));
         poly(ctx, [c1, d1 - h, c2, d2 - h, a2, b2 - h, a1, b1 - h], sh(STONE, 0.18));
         line(ctx, [a1, b1 - h * 0.5, a2, b2 - h * 0.5], 'rgba(0,0,0,0.25)', 0.8);
+        if (lv >= 2) line(ctx, [c1, d1 - h, c2, d2 - h], '#6a6e76', 2.2);
       } else {
         for (let k = 1; k <= 3; k++) {
           const f = k / 3 * 0.95, px = lerp(x, e.x, f), py = lerp(y, e.y, f), hh = 22 + ((b.x * 7 + b.y * 3 + k) % 3) * 2;
           poly(ctx, [px - 2.6, py, px + 2.6, py, px + 2.6, py - hh, px, py - hh - 5, px - 2.6, py - hh], k % 2 ? WOODL : WOOD, INK, 0.8);
         }
         line(ctx, [x, y - 12, e.x, e.y - 12], WOODD, 1.6);
+        if (lv >= 1) line(ctx, [x, y - 4, e.x, e.y - 19], WOODD, 1.8);
+        if (lv >= 2) line(ctx, [x, y - 19, e.x, e.y - 19], '#6a6e76', 1.8);
       }
     };
     for (const r of runs) if (r.d < 0) run(r.dx, r.dy);
-    if (stone) { box(ctx, x, y, 10, 5, 30, sh(STONE, -0.35), STONE, sh(STONE, 0.22)); courses(ctx, x, y, 10, 5, 30, 7.5, 'rgba(0,0,0,0.28)'); }
-    else { box(ctx, x, y, 4, 2, 26, WOODD, WOOD, null); poly(ctx, [x - 4, y - 26, x, y - 34, x + 4, y - 26, x, y - 24], WOODL); }
+    if (stone) {
+      if (lv >= 1) box(ctx, x, y + 2, 13, 6.5, 12, sh(STONE, -0.45), sh(STONE, -0.1), sh(STONE, 0.1));
+      box(ctx, x, y, 10, 5, 30, sh(STONE, -0.35), STONE, sh(STONE, 0.22)); courses(ctx, x, y, 10, 5, 30, 7.5, 'rgba(0,0,0,0.28)');
+      if (lv >= 2) for (const [dx, dy] of [[-6, 0], [6, 0], [0, 3]]) box(ctx, x + dx, y - 30 + dy, 2.6, 1.3, 5, sh(STONE, -0.35), STONE, '#7a7e86');
+    }
+    else { box(ctx, x, y, 4, 2, 26, WOODD, WOOD, null); poly(ctx, [x - 4, y - 26, x, y - 34, x + 4, y - 26, x, y - 24], lv >= 2 ? '#9aa0a8' : WOODL); if (lv >= 2) line(ctx, [x - 4, y - 19, x + 4, y - 19], '#6a6e76', 2); }
     for (const r of runs) if (r.d > 0) run(r.dx, r.dy);
     if (!runs.length && !stone) for (const [dx, dy] of [[-6, 2], [6, 2], [0, 5]]) poly(ctx, [x + dx - 2.4, y + dy, x + dx + 2.4, y + dy, x + dx + 2.4, y + dy - 20, x + dx, y + dy - 25, x + dx - 2.4, y + dy - 20], WOODL, INK, 0.8);
   };

@@ -11,11 +11,16 @@ const ICONS = {
   flare: '<path d="M12 2c1.5 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 1-5 1 1 1.5 2 1.5 3C11 7 11 4.5 12 2zM10 17h4v5h-4z"/>',
   research: '<path d="M4 4h7a3 3 0 0 1 1 .2V20a3 3 0 0 0-1-.2H4zM20 4h-7v16h7z"/>',
   select: '<path d="M7 2v12l3-3 2.5 6 2-1-2.5-6H16z"/>',
+  upgrade: '<path d="M12 2l8 8h-5v4H9v-4H4zM9 16h6v2H9zM9 20h6v2H9z"/>',
+  arms: '<path d="M14.5 2L22 9.5l-2 2-1.6-1.6-7.9 7.9 1.5 1.5-1.4 1.4-1.5-1.5L5 22l-3-3 3.8-4.1-1.5-1.5 1.4-1.4 1.5 1.5 7.9-7.9L13.5 4z"/>',
+  armour: '<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5zm0 3.2L7 7v4c0 3.4 2.2 6.4 5 7.8z"/>',
 };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
 const RES_ICON = { wood: '🪵', stone: '🪨', iron: '⛓', coin: '🪙' };
 const costHtml = (cost, g) => Object.keys(cost).map(k => `<span class="cost ${g && g.res[k] < cost[k] ? 'short' : ''}">${cost[k]} ${k}</span>`).join(' ');
-const costShort = c => Object.keys(c).map(k => `${c[k]}${k[0]}`).join(' ');
+const costShort = (c, n = 1) => Object.keys(c).map(k => `${c[k] * n}${k[0]}`).join(' ');
+const pips = (lv, n) => `<span class="pips">${Array.from({ length: n }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</span>`;
+const costTimes = (c, n) => { const o = {}; for (const k in c) o[k] = c[k] * n; return o; };
 
 class UI {
   constructor(app) {
@@ -281,6 +286,8 @@ class UI {
       case 'flare': if (g.flareCd > 0) this.err('The flare gun is reloading'); else if (!g.canAfford(FLARE.cost)) this.err('Not enough coin'); else { this.placing = 'flare'; this.cv.classList.add('target'); } break;
       case 'demolish': { const b = this.selBld; if (b) { g.demolish(b); this.select([]); } break; }
       case 'idle': this.nextIdle(); break;
+      case 'upgrade': { const b = this.selBld; if (b) { const e = g.upgrade(b); if (e) this.err(e); this.cmdSig = ''; this.selSig = ''; } break; }
+      case 'unitup': { const [kind, track] = arg.split(':'); const e = g.buyUnitUp(kind, track); if (e) this.err(e); this.cmdSig = ''; this.selSig = ''; break; }
     }
     this.cmdSig = '';
   }
@@ -407,7 +414,7 @@ class UI {
   renderSel() {
     const g = this.g, box = this.el('sel');
     const es = this.sel.map(id => g.ents.get(id)).filter(Boolean);
-    const sig = es.map(e => `${e.id}:${Math.round(e.hp)}:${e.built}:${e.queue ? e.queue.map(q => q.kind + (q.t / q.total).toFixed(1)).join() : ''}:${e.infect ? e.infect.toFixed(2) : ''}:${e.tid}`).join('|') + Math.floor(g.time / 2) + g.econ.eff;
+    const sig = es.map(e => `${e.id}:${Math.round(e.hp)}:${e.built}:${e.lv || 0}:${e.up ? (e.up.t / e.up.total).toFixed(2) : ''}:${e.rank || 0}:${e.kills || 0}:${e.queue ? e.queue.map(q => q.kind + (q.t / q.total).toFixed(1)).join() : ''}:${e.infect ? e.infect.toFixed(2) : ''}:${e.tid}`).join('|') + Math.floor(g.time / 2) + g.econ.eff;
     if (sig === this.selSig) return; this.selSig = sig;
     if (!es.length) {
       const E = g.econ;
@@ -422,20 +429,29 @@ class UI {
       const img = e.cls === 'bld' ? this.bldPortrait(e.kind) : this.portrait(e.kind, e.z);
       let stats = '', extra = '';
       if (e.cls === 'unit') {
-        stats = `<span>Health <b>${Math.ceil(e.hp)}/${Math.ceil(e.maxhp)}</b></span><span>Damage <b>${d.dmg}</b></span><span>Range <b>${d.range}</b></span>${d.armor ? `<span>Armour <b>${d.armor}</b></span>` : ''}<span>Speed <b>${d.speed}</b></span>${!e.z ? `<span>Noise <b>${d.noise ? d.noise + ' tiles' : 'silent'}</b></span>` : ''}`;
+        if (e.z) stats = `<span>Health <b>${Math.ceil(e.hp)}/${Math.ceil(e.maxhp)}</b></span><span>Damage <b>${d.dmg}</b></span><span>Range <b>${d.range}</b></span>${d.armor ? `<span>Armour <b>${d.armor}</b></span>` : ''}<span>Speed <b>${d.speed}</b></span>`;
+        else {
+          const nz = g.uNoise(e), arm = g.uArmor(e), r1 = n => Math.round(n * 10) / 10;
+          stats = `<span>Health <b>${Math.ceil(e.hp)}/${Math.ceil(e.maxhp)}</b></span><span>Damage <b>${r1(g.uDmg(e))}</b></span><span>Range <b>${r1(g.uRange(e))}</b></span>${arm ? `<span>Armour <b>${arm}</b></span>` : ''}<span>Speed <b>${d.speed}</b></span><span>Noise <b>${nz ? r1(nz) + ' tiles' : 'silent'}</b></span><span>Kills <b>${e.kills || 0}</b></span>`;
+        }
         if (e.z) extra = `<p class="sub">${e.state === 'idle' ? 'Dormant. Noise will wake it.' : e.state === 'lure' ? 'Drawn by noise.' : 'Hunting.'}</p>`;
-        else extra = `<p class="sub">${e.order.type === 'hold' ? 'Holding position' : e.tid ? 'Fighting' : e.order.type === 'idle' ? 'Standing guard' : 'Moving'}</p>`;
+        else {
+          const rk = e.rank || 0, nx = RANKS[rk + 1];
+          extra = `<p class="sub"><span class="rank">${'▲'.repeat(rk) || '·'} ${RANKS[rk].name}</span>${nx ? ` · ${Math.max(0, nx.kills - (e.kills || 0))} more kills to ${nx.name}` : ''} · ${e.order.type === 'hold' ? 'Holding position' : e.tid ? 'Fighting' : e.order.type === 'idle' ? 'Standing guard' : 'Moving'}</p>`;
+        }
       } else {
-        stats = `<span>Health <b>${Math.ceil(e.hp)}/${Math.ceil(e.maxhp)}</b></span>${d.armor ? `<span>Armour <b>${d.armor}</b></span>` : ''}`;
+        const barm = (d.armor || 0) + (e.side === 0 ? g.bmod(e, 'armor') : 0);
+        stats = `<span>Health <b>${Math.ceil(e.hp)}/${Math.ceil(e.maxhp)}</b></span>${barm ? `<span>Armour <b>${barm}</b></span>` : ''}`;
         if (e.side === 0) {
           if (e.built < 1) extra += `<p class="sub">Building… ${Math.round(e.built * 100)}%</p>`;
+          if (BUP[e.kind]) extra += `<p class="sub"><span class="rank">Tier ${(e.lv || 0) + 1}/${BUP[e.kind].length + 1}${e.lv ? ': ' + BUP[e.kind][e.lv - 1].name : ''}</span>${e.up ? ` · upgrading to ${BUP[e.kind][e.lv || 0].name}… ${Math.round(e.up.t / e.up.total * 100)}%` : ''}</p>`;
           if (d.workers) stats += `<span>Workers <b>${d.workers}</b></span>`;
-          if (d.per) for (const k in d.per) stats += `<span>Output <b>+${(d.per[k] * e.nearCount * g.econ.eff * 60).toFixed(0)} ${k}/min</b> from ${e.nearCount} tiles</span>`;
-          if (d.food > 0) { const f = d.foodPer ? Math.min(d.foodMax, d.food + d.foodPer * e.nearCount) : d.food; stats += `<span>Food <b>+${Math.floor(f * (d.workers ? g.econ.eff : 1))}</b></span>`; }
-          if (d.pop) stats += `<span>Houses <b>${e.kind === 'shack' && g.has('cottages') ? 6 : d.pop}</b></span>`;
+          if (d.per) for (const k in d.per) stats += `<span>Output <b>+${(d.per[k] * e.nearCount * g.econ.eff * g.bmod(e, 'prod') * 60).toFixed(0)} ${k}/min</b> from ${e.nearCount} tiles</span>`;
+          if (d.food > 0) { const f = (d.foodPer ? Math.min(d.foodMax + g.bmod(e, 'foodMax'), d.food + d.foodPer * e.nearCount) : d.food) * g.bmod(e, 'food'); stats += `<span>Food <b>+${Math.floor(f * (d.workers ? g.econ.eff : 1))}</b></span>`; }
+          if (d.pop) stats += `<span>Houses <b>${(e.kind === 'shack' && g.has('cottages') ? 6 : d.pop) + g.bmod(e, 'pop')}</b></span>`;
           if (d.food < 0) stats += `<span>Eats <b>${-d.food}</b></span>`;
-          if (d.atk) stats += `<span>Damage <b>${d.atk.dmg}</b></span><span>Range <b>${d.atk.range}</b></span>`;
-          if (d.noise) stats += `<span>Noise <b>${d.noise} tiles</b></span>`;
+          if (d.atk) { const dm = d.atk.dmg * (e.kind === 'tower' && g.has('fletching') ? 1.4 : 1) * g.bmod(e, 'dmg'), rate = 60 / (d.atk.cd * g.bmod(e, 'cd')); stats += `<span>Damage <b>${Math.round(dm)}</b></span><span>Range <b>${Math.round(g.bRange(e) * 10) / 10}</b></span><span>Shots <b>${Math.round(rate)}/min</b></span>`; }
+          if (d.noise) stats += `<span>Noise <b>${Math.round(d.noise * g.bmod(e, 'noise') * 10) / 10} tiles</b></span>`;
           if (e.infect > 0.01) extra += `<p class="sub bad">Infection ${Math.round(e.infect * 100)}%: clear the dead off it!</p>`;
           if (d.workers && g.econ.eff < 1) extra += `<p class="sub bad">Short of workers: running at ${Math.round(g.econ.eff * 100)}%.</p>`;
           if (e.queue && e.queue.length) extra += `<div class="queue">${e.queue.map((q, i) => `<button class="chip" data-q="${i}" data-tip="Cancel (refund)"><img src="${this.portrait(q.kind)}" alt=""><i style="width:${i ? 0 : Math.round(q.t / q.total * 100)}%"></i></button>`).join('')}</div>`;
@@ -454,11 +470,22 @@ class UI {
     const inner = o.img ? `<img src="${o.img}" alt="">` : svg(o.icon);
     return `<button class="cb${off}${lock}${on}" data-act="${o.act}" ${o.arg ? `data-arg="${o.arg}"` : ''} ${o.key ? `data-key="${o.key}"` : ''} data-tip="${esc(o.tip)}" aria-label="${esc(o.label || '')}">${inner}${o.key ? `<span class="k">${o.key}</span>` : ''}${o.c ? `<span class="c">${o.c}</span>` : ''}${o.cd ? `<span class="cd" style="height:${o.cd}%"></span>` : ''}</button>`;
   }
+  // the Upgrade button for a selected building: next tier, its cost (per segment for a wall line), what it does
+  upBtn(b) {
+    const g = this.g, I = g.upgradeInfo(b), d = BUILDINGS[b.kind];
+    if (!I) return '';
+    const tiers = BUP[b.kind];
+    if (I.max) return `<button class="cb rs up known" data-act="upgrade" data-key="U" data-tip="${esc(`<h4>${tiers[tiers.length - 1].name}</h4><p class="good">Fully upgraded</p>`)}">${svg('upgrade')}<span class="k">U</span><span class="lbl">Max tier</span>${pips(I.lv, tiers.length)}</button>`;
+    const line = I.n > 1 ? `<p class="dim">Upgrades all ${I.n} connected segments of this line: ${costShort(I.tier.cost, 1)} each.</p>` : '';
+    const tip = `<h4>${I.tier.name} <kbd>U</kbd></h4><div>${costHtml(costTimes(I.tier.cost, I.n), g)} · ${I.tier.time}s</div><p>${I.tier.desc}</p>${line}<p class="dim">Tier ${I.lv + 2} of ${tiers.length + 1}. ${d.name} keeps working while it upgrades.</p>${I.err && !I.err.startsWith('Not enough') ? `<p class="bad">${I.err}.</p>` : ''}`;
+    const cls = I.err ? (I.err.startsWith('Not enough') ? ' off' : ' lock') : '';
+    return `<button class="cb rs up${cls}" data-act="upgrade" data-key="U" data-tip="${esc(tip)}">${svg('upgrade')}<span class="k">U</span><span class="lbl">${b.up ? 'Upgrading…' : I.tier.name}</span>${pips(I.lv, tiers.length)}</button>`;
+  }
   renderCmds() {
     const g = this.g, box = this.el('cmds');
     const b = this.selBld, us = this.selUnits;
     const palette = this.mode === 'build' || (!us.length && !b);
-    const sig = [palette, this.placing, b ? b.id + ':' + b.built : '', this.sel.join(','), Math.floor(g.flareCd), RES.map(k => Math.floor(g.res[k] / 5)).join(), Object.keys(g.research).join(), g.econ.food - g.econ.foodUse].join('|');
+    const sig = [palette, this.placing, b ? b.id + ':' + b.built : '', this.sel.join(','), Math.floor(g.flareCd), RES.map(k => Math.floor(g.res[k] / 5)).join(), Object.keys(g.research).join(), g.econ.food - g.econ.foodUse, b ? (b.lv || 0) + (b.up ? 'u' : '') : '', g.hallLv(), g.barracksLv(), Object.values(g.uup).map(o => o.arms + '' + o.armour).join()].join('|');
     if (sig === this.cmdSig) return; this.cmdSig = sig;
     const h = [];
     if (palette) {
@@ -479,9 +506,10 @@ class UI {
       if (b.kind === 'hall') {
         for (const [i, key] of RESEARCH_ORDER.entries()) {
           const R = RESEARCH[key], known = g.research[key];
-          const hk = 'QWERTYUIO'[i];
+          const hk = 'QWERTYIOP'[i];
           h.push(`<button class="cb rs${known ? ' known' : !g.canAfford(R.cost) ? ' off' : ''}" data-act="research" data-arg="${key}" data-key="${hk}" data-tip="${esc(`<h4>${R.name} <kbd>${hk}</kbd></h4>${known ? '<p class="good">Known</p>' : `<div>${costHtml(R.cost, g)}</div>`}<p>${R.desc}</p>`)}">${svg('research')}<span class="k">${hk}</span><span class="lbl">${R.name}</span>${known ? '<span class="c">✓</span>' : ''}</button>`);
         }
+        h.push(this.upBtn(b));
         h.push(this.btn({ act: 'flare', key: 'V', icon: 'flare', tip: `<h4>Flare <kbd>V</kbd></h4><div>${costHtml(FLARE.cost, g)}</div><p>Pulls the dead within ${FLARE.radius} tiles toward where it lands.</p>`, off: g.flareCd > 0 || !g.canAfford(FLARE.cost), cd: g.flareCd > 0 ? g.flareCd / FLARE.cd * 100 : 0 }));
         h.push(this.btn({ act: 'palette', key: 'B', icon: 'build', tip: '<h4>Build <kbd>B</kbd></h4>' }));
       } else {
@@ -491,7 +519,16 @@ class UI {
             h.push(this.btn({ act: 'train', arg: kind, key: d.key, img: this.portrait(kind), tip: `<h4>${d.name} <kbd>${d.key}</kbd></h4><div>${costHtml(d.cost, g)} · 1 food</div><p>${d.desc}</p>${lock ? `<p class="bad">Research ${RESEARCH[d.needs].name} first.</p>` : ''}`, lock, off: !g.canAfford(d.cost) || b.built < 1, c: costShort(d.cost) }));
           }
           h.push(this.btn({ act: 'rally', key: 'R', icon: 'rally', tip: '<h4>Rally point <kbd>R</kbd></h4><p>New fighters attack-move here. (Right-click also sets it.)</p>' }));
+          // arms and armour for each kind of fighter
+          for (const [track, keys] of [['arms', 'ASD'], ['armour', 'ZCV']]) ['warden', 'ranger', 'marksman'].forEach((kind, i) => {
+            const I = g.unitUpInfo(kind, track), hk = keys[i], tiers = UUP[kind][track], name = UNITS[kind].name;
+            const label = name;
+            const tip = I.max ? `<h4>${UUP_TRACK[track]}: ${name}s</h4><p class="good">Fully upgraded</p>${tiers.map(t => `<p class="dim">${t.name}: ${t.desc}</p>`).join('')}`
+              : `<h4>${I.tier.name} <kbd>${hk}</kbd></h4><div>${costHtml(I.tier.cost, g)}</div><p>${I.tier.desc}</p><p class="dim">${UUP_TRACK[track]} ${I.lv + 1} of ${tiers.length}. Applies to every ${name}, now and later.</p>${I.err && !I.err.startsWith('Not enough') ? `<p class="bad">${I.err}.</p>` : ''}`;
+            h.push(`<button class="cb rs up${I.max ? ' known' : I.err ? (I.err.startsWith('Not enough') ? ' off' : ' lock') : ''}" data-act="unitup" data-arg="${kind}:${track}" data-key="${hk}" data-tip="${esc(tip)}">${svg(track)}<span class="k">${hk}</span><span class="lbl">${label}</span>${pips(I.lv, tiers.length)}</button>`);
+          });
         }
+        h.push(this.upBtn(b));
         h.push(this.btn({ act: 'demolish', key: 'X', icon: 'demolish', tip: `<h4>Demolish <kbd>X</kbd></h4><p>Tear it down for ${b.built < 1 ? '90%' : 'some'} of its cost back.</p>` }));
         h.push(this.btn({ act: 'palette', key: 'B', icon: 'build', tip: '<h4>Build <kbd>B</kbd></h4>' }));
       }

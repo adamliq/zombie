@@ -246,3 +246,10 @@ table.st td:first-child,table.st th:first-child{text-align:left}
 @media (max-width:1180px){#cmds{grid-template-columns:repeat(6,calc(50px*var(--ui)));grid-auto-rows:calc(50px*var(--ui))}}
 .bestiary .bcard img{background:radial-gradient(circle at 50% 70%,#2e3a3e,#0e1416);border-radius:8px}
 .help ul{margin:4px 0;padding-left:20px}
+
+/* upgrades */
+.cb .pips{position:absolute;right:4px;top:4px;display:flex;gap:2px}
+.cb .pips i{width:6px;height:6px;transform:rotate(45deg);background:#00000088;border:1px solid #f0c05099}
+.cb .pips i.on{background:#f0c050;border-color:#fff0b0}
+.cb.up svg{fill:#f0c050}
+.sub .rank{color:#f0c050;font-weight:700}

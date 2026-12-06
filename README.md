@@ -14,6 +14,9 @@ It reuses the RTS view from **Kilnblood** (`adamliq/remake`). That covers the 2:
 - **Infection.** Zombies clawing at a Shack build up an infection meter on it. At 100% the residents turn. Defend houses or keep them inside the walls.
 - **Noise.** Sawmills, quarries, mines and gunfire make noise that wakes dormant packs in the fog. A Flare (V) makes a loud noise somewhere else on purpose, pulling the dead away.
 - **Nests** breed wanderers until you burn them out. **Crates** in the wilds hold supplies.
+- **Upgrades.** Select any building and press `U` to raise it a tier (most have two upgrades). It keeps working while it upgrades, and the look changes: shutters and stone footings on shacks, a second archer and fire arrows on towers, turrets and braziers on the Hall. Upgrading a wall upgrades the whole connected line, paid per segment. Third tiers need a Fortified Hall.
+- **Arms and armour.** A Barracks sells two weapon and two armour upgrades for each fighter type. The second level of each needs a Drill Yard (an upgraded Barracks).
+- **Ranks.** Fighters become Veterans after 5 kills and Elites after 15, with more health and damage and gold chevrons over their heads. A War College trains recruits as Veterans.
 - If a night goes wrong, the pause menu offers **Back to the dawn of day N**.
 
 ### Controls
@@ -32,6 +35,7 @@ It reuses the RTS view from **Kilnblood** (`adamliq/remake`). That covers the 2:
 | `Tab` | Select all fighters |
 | `.` | Next idle fighter |
 | `Home` | Centre on the Hall |
+| `U` | Upgrade the selected building |
 | `Del` | Demolish the selected building |
 | Space / `P` | Pause (orders still work while paused) |
 | `Esc` | Cancel / deselect / pause menu |
@@ -41,7 +45,7 @@ It reuses the RTS view from **Kilnblood** (`adamliq/remake`). That covers the 2:
 
 | File | Contents |
 | --- | --- |
-| `js/data.js` | Terrain, biomes, buildings, units, zombies, research, difficulty |
+| `js/data.js` | Terrain, biomes, buildings, units, zombies, research, upgrades and ranks, difficulty |
 | `js/map.js` | Procedural map: clearing, guaranteed resources, river, roads, nests, packs |
 | `js/sim.js` | Fixed-step simulation: economy, light, flow field, combat, hordes, day/night |
 | `js/render.js` | Iso renderer, fog, night lighting, edge warnings, minimap (from Kilnblood) |

@@ -213,7 +213,10 @@ const App = {
       <li><b>Shacks</b> house colonists, who staff Farms, mills, mines and towers. If there are too few colonists, every work building slows down.</li>
       <li><b>Food</b> is a supply: Farms and hunters make it, Shacks and fighters use it. You can't build a Shack or train a fighter without spare food.</li>
       <li><b>Sawmills, Quarries and Mines</b> produce from the woods, crags and ore seams around them. Their ring shows the reach while you place them.</li>
-      <li>Buildings mend themselves during the day. Fighters heal inside the lamplight.</li></ul>
+      <li>Buildings mend themselves during the day. Fighters heal inside the lamplight.</li>
+      <li><b>Upgrades.</b> Select any building and press <kbd>U</kbd> to raise it a tier. It keeps working while it upgrades. Upgrading a wall does the whole connected line. Third tiers need a Fortified Hall.</li>
+      <li><b>Arms and armour</b> for each kind of fighter are bought at a Barracks. The second level needs a Drill Yard (an upgraded Barracks).</li>
+      <li>Fighters earn <b>ranks</b> from kills: Veteran at 5, Elite at 15, each stronger and tougher. A War College trains recruits as Veterans.</li></ul>
       <h3>The dead</h3>
       <ul><li>Dormant packs stand in the fog. <b>Noise</b> wakes them: gunfire most of all, and mills and mines a little. Wardens, towers and spike pits are quiet.</li>
       <li>Hordes head for the nearest building. They go round walls if there is a way, and break through if there isn't.</li>
@@ -229,6 +232,7 @@ const App = {
         <div><span>Lay a wall line</span><span>Drag with a wall chosen</span></div>
         <div><span>Stop placing</span><span>Right click / <kbd>Esc</kbd></span></div>
         <div><span>Demolish</span><span><kbd>X</kbd> / <kbd>Del</kbd></span></div>
+        <div><span>Upgrade the selected building</span><span><kbd>U</kbd></span></div>
         <div><span>Flare</span><span><kbd>V</kbd></span></div>
         <div><span>Pause (orders still work)</span><span><kbd>Space</kbd></span></div>
         <div><span>Game speed</span><span><kbd>+</kbd> <kbd>-</kbd></span></div>

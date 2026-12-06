@@ -159,6 +159,114 @@ const RESEARCH = {
 };
 const RESEARCH_ORDER = ['masonry', 'oil', 'stakes', 'fletching', 'ballistics', 'longrifles', 'muffle', 'drill', 'cottages'];
 
+// ── upgrades ─────────────────────────────────────────────
+// Building tiers, bought on a selected building and raised over a few seconds while it keeps working.
+// Multipliers: hp, food, prod, dmg, cd, splash, noise, infect, train. Additions: armor, light, pop, range, foodMax.
+// Walls upgrade a whole connected line at once, paying per segment.
+const BUP = {
+  hall: [
+    { name: 'Fortified Hall', cost: { wood: 80, stone: 70, coin: 60 }, time: 25, hp: 1.6, armor: 2, light: 1, pop: 2, dmg: 1.5, desc: 'Stone footings and shuttered windows. +60% health, +2 armour, +1 light, +2 colonists, a second watchman.' },
+    { name: 'Lantern Keep', cost: { stone: 150, iron: 50, coin: 120 }, time: 35, hp: 1.5, armor: 2, light: 2, pop: 2, dmg: 1.4, range: 1, prod: 1.5, desc: 'A keep around the great lamp. +50% health, +2 armour, +2 light, +2 colonists, +50% income, sharper shooting.' },
+  ],
+  shack: [
+    { name: 'Cottage', cost: { wood: 20, stone: 14 }, time: 8, hp: 1.6, pop: 1, armor: 1, infect: 0.7, desc: 'Plank walls and a proper door. +1 colonist, +60% health, slower to infect.' },
+    { name: 'Bunkhouse', cost: { wood: 30, stone: 30, coin: 20 }, time: 12, hp: 1.5, pop: 2, armor: 2, infect: 0.6, desc: 'Stone ground floor, barred shutters. +2 colonists, +50% health, much slower to infect.' },
+  ],
+  farm: [
+    { name: 'Irrigated Fields', cost: { wood: 24, stone: 10 }, time: 9, food: 1.4, desc: 'Ditches and a well. +40% food.' },
+    { name: 'Granary Farm', cost: { wood: 30, stone: 30, iron: 6 }, time: 12, food: 1.35, hp: 1.5, desc: 'Iron ploughs and a granary. Another +35% food, sturdier.' },
+  ],
+  hunter: [
+    { name: 'Trapper’s Lodge', cost: { wood: 20, coin: 10 }, time: 7, food: 1.3, foodMax: 3, desc: 'Snares through the woods. +30% food and a higher cap.' },
+  ],
+  sawmill: [
+    { name: 'Twin Saws', cost: { wood: 24, stone: 12, iron: 4 }, time: 9, prod: 1.4, desc: '+40% wood.' },
+    { name: 'Steam Saw', cost: { wood: 30, stone: 20, iron: 16 }, time: 12, prod: 1.35, noise: 0.6, desc: 'Another +35% wood, and a muffled housing makes it quieter.' },
+  ],
+  quarry: [
+    { name: 'Hoist & Sledges', cost: { wood: 30, iron: 4 }, time: 9, prod: 1.4, desc: '+40% stone.' },
+    { name: 'Blasting Shed', cost: { wood: 30, stone: 10, iron: 14, coin: 20 }, time: 12, prod: 1.4, noise: 1.3, desc: 'Another +40% stone, but the charges are loud.' },
+  ],
+  mine: [
+    { name: 'Shored Shafts', cost: { wood: 36, stone: 20 }, time: 10, prod: 1.4, hp: 1.3, desc: '+40% iron, sturdier.' },
+    { name: 'Deep Pump', cost: { wood: 30, stone: 30, iron: 20, coin: 30 }, time: 14, prod: 1.4, noise: 0.7, desc: 'Another +40% iron, and quieter.' },
+  ],
+  lamp: [
+    { name: 'Oil Beacon', cost: { wood: 6, stone: 8, coin: 6 }, time: 4, light: 2, hp: 1.6, desc: '+2 light radius, sturdier.' },
+  ],
+  palisade: [
+    { name: 'Braced Palisade', cost: { wood: 3 }, time: 3, hp: 1.5, armor: 1, desc: 'Cross-braced stakes. +50% health, +1 armour. Upgrades the whole connected line.' },
+    { name: 'Iron-bound Palisade', cost: { wood: 2, iron: 1 }, time: 4, hp: 1.4, armor: 1, desc: 'Iron bands and spikes. +40% health, +1 armour. Upgrades the whole connected line.' },
+  ],
+  stonewall: [
+    { name: 'Buttressed Wall', cost: { stone: 4 }, time: 3, hp: 1.4, armor: 1, desc: '+40% health, +1 armour. Upgrades the whole connected line.' },
+    { name: 'Rampart', cost: { stone: 4, iron: 1 }, time: 4, hp: 1.4, armor: 2, desc: 'Iron-capped battlements. +40% health, +2 armour. Upgrades the whole connected line.' },
+  ],
+  gate: [
+    { name: 'Iron-banded Gate', cost: { wood: 8, iron: 6 }, time: 5, hp: 1.7, armor: 2, desc: '+70% health, +2 armour.' },
+  ],
+  spikes: [
+    { name: 'Barbed Pit', cost: { wood: 8, iron: 3 }, time: 3, dmg: 1.6, hp: 1.6, desc: '+60% damage, lasts longer.' },
+  ],
+  tower: [
+    { name: 'Twin Archers', cost: { wood: 24, stone: 14, coin: 15 }, time: 10, dmg: 1.2, cd: 0.7, range: 0.5, hp: 1.3, desc: 'A second archer. Shoots 40% faster, +20% damage, +½ range.' },
+    { name: 'Fire Arrows', cost: { wood: 20, stone: 20, iron: 14, coin: 25 }, time: 14, dmg: 1.4, range: 1, splashR: 0.9, hp: 1.3, light: 1, desc: 'Burning arrows that splash the pack around the target. +40% damage, +1 range.' },
+  ],
+  ballista: [
+    { name: 'Steel Limbs', cost: { wood: 20, iron: 24 }, time: 12, dmg: 1.3, range: 1, desc: '+30% damage, +1 range.' },
+    { name: 'Repeating Rack', cost: { wood: 30, stone: 20, iron: 30, coin: 30 }, time: 16, cd: 0.7, splash: 1.35, hp: 1.3, desc: 'Fires 40% faster with wider splash.' },
+  ],
+  barracks: [
+    { name: 'Drill Yard', cost: { wood: 40, stone: 30, coin: 40 }, time: 15, train: 1.4, hp: 1.3, desc: 'Trains 40% faster. Unlocks second-tier arms and armour.' },
+    { name: 'War College', cost: { stone: 60, iron: 40, coin: 80 }, time: 20, train: 1.25, hp: 1.3, vet: 1, desc: 'Recruits arrive as Veterans. Trains a little faster again.' },
+  ],
+};
+const BUP_ADD = ['armor', 'light', 'pop', 'range', 'foodMax', 'vet', 'splashR'];
+
+// Fighter upgrades, bought at a finished Barracks. Two tracks per kind; the second level of each needs a Drill Yard.
+// Multipliers: dmg, cd, hp, noise, speed. Additions: range, armor.
+const UUP = {
+  warden: {
+    arms: [
+      { name: 'Iron Spearheads', cost: { coin: 40, iron: 15 }, dmg: 1.3, desc: 'Wardens +30% damage.' },
+      { name: 'Halberds', cost: { coin: 70, iron: 30 }, dmg: 1.3, range: 0.35, desc: 'Wardens another +30% damage and a longer reach.' },
+    ],
+    armour: [
+      { name: 'Mail Shirts', cost: { coin: 40, iron: 20 }, armor: 2, hp: 1.15, desc: 'Wardens +2 armour, +15% health.' },
+      { name: 'Plate & Tower Shields', cost: { coin: 80, iron: 40 }, armor: 3, hp: 1.25, desc: 'Wardens +3 armour, +25% health.' },
+    ],
+  },
+  ranger: {
+    arms: [
+      { name: 'Rifled Barrels', cost: { coin: 45, iron: 15 }, dmg: 1.2, range: 0.5, desc: 'Rangers +20% damage, +½ range.' },
+      { name: 'Lever Actions', cost: { coin: 75, iron: 30 }, cd: 0.78, desc: 'Rangers fire 28% faster.' },
+    ],
+    armour: [
+      { name: 'Leather Jerkins', cost: { coin: 35, wood: 20 }, armor: 1, hp: 1.2, desc: 'Rangers +1 armour, +20% health.' },
+      { name: 'Brigandines', cost: { coin: 60, iron: 25 }, armor: 2, hp: 1.2, desc: 'Rangers +2 armour, +20% health.' },
+    ],
+  },
+  marksman: {
+    arms: [
+      { name: 'Hollow Points', cost: { coin: 50, iron: 20 }, dmg: 1.3, desc: 'Marksmen +30% damage.' },
+      { name: 'Match Scopes', cost: { coin: 80, iron: 30 }, range: 1.5, cd: 0.85, desc: 'Marksmen +1½ range and fire faster.' },
+    ],
+    armour: [
+      { name: 'Ghillie Cloaks', cost: { coin: 40, wood: 20 }, noise: 0.6, hp: 1.15, desc: 'Marksmen are 40% quieter, +15% health.' },
+      { name: 'Padded Coats', cost: { coin: 60, iron: 25 }, armor: 2, hp: 1.25, desc: 'Marksmen +2 armour, +25% health.' },
+    ],
+  },
+};
+const UUP_ADD = ['range', 'armor'];
+const UUP_TRACK = { arms: 'Arms', armour: 'Armour' };
+
+// Ranks fighters earn by killing the dead.
+const RANKS = [
+  { name: 'Recruit', kills: 0, mul: 1 },
+  { name: 'Veteran', kills: 5, mul: 1.15 },
+  { name: 'Elite', kills: 15, mul: 1.3 },
+];
+
 const FLARE = { cost: { coin: 25 }, cd: 40, radius: 14, dur: 18, light: 4 };
 
 const START = { wood: 90, stone: 30, iron: 0, coin: 60, units: ['warden', 'ranger', 'ranger'] };
@@ -185,5 +293,6 @@ const HINTS = [
   'Drag with <b>Palisade</b> selected to lay a whole line. Leave a <b>Gate</b> so your fighters can get out.',
   'Gunfire is loud. Shooting near the dormant dead in the fog wakes them. Wardens and towers are quiet.',
   'If the dead reach a Shack, its <b>infection meter</b> fills. Clear them off before it turns.',
+  'Select a building and press <kbd>U</kbd> to <b>upgrade</b> it. Barracks sell arms and armour for your fighters, and fighters rank up as they kill.',
   '<kbd>Space</kbd> pauses. You can still give orders and place buildings while paused.',
 ];
