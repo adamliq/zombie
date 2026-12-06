@@ -40,42 +40,125 @@ Renderer.prototype.sprite = function (ctx, u) {
   };
 
   if (!u.z) {
-    const skin = '#dcb08a', skinD = '#b08462';
+    const id = u.id || 0;
+    const skin = ['#e0b48e', '#c8946a', '#a8724e', '#eac4a0', '#8a5a3c'][id % 5], skinD = shade(skin, -0.25);
+    const hairC = ['#2a1e16', '#5a3a22', '#8a6a3a', '#3a3230', '#a8a098'][(id * 3) % 5];
+    const night = this.g && this.g.dark > 0.3;
+    const LEATHER = '#5a3c24', STRAP = '#3a2616', STEEL = '#a4aab2', STEELD = '#6a7078';
+    // a face in profile: hair at the back, an ear, a brow over a bright eye, nose and jaw; some wear a beard
+    const face = (y, r, o = {}) => {
+      ell(0, y, r, r * 1.06, skin);
+      ctx.fillStyle = skinD; ctx.beginPath(); ctx.ellipse(-r * 0.5, y + r * 0.2, r * 0.45, r * 0.72, 0, 0, 7); ctx.fill();
+      if (!o.hood) { ctx.fillStyle = hairC; ctx.beginPath(); ctx.ellipse(-r * 0.5, y - r * 0.42, r * 0.62, r * 0.6, -0.5, 0, 7); ctx.fill(); }
+      ell(-r * 0.22, y + r * 0.08, r * 0.22, r * 0.3, skinD, INK, 0, 0.5);
+      poly([r * 0.92, y - r * 0.12, r * 1.28, y + r * 0.28, r * 0.9, y + r * 0.36], skin, INK, 0.5);
+      ctx.fillStyle = '#f4f0e8'; ctx.fillRect(r * 0.4, y - r * 0.25, r * 0.38, r * 0.28);
+      ctx.fillStyle = '#1e1416'; ctx.fillRect(r * 0.58, y - r * 0.25, r * 0.2, r * 0.28);
+      line([r * 0.3, y - r * 0.46, r * 0.86, y - r * 0.4], shade(hairC, -0.2), 0.8);
+      if (id % 3 === 1) { ctx.fillStyle = hairC; ctx.beginPath(); ctx.moveTo(-r * 0.15, y + r * 0.2); ctx.quadraticCurveTo(r * 0.3, y + r * 1.35, r * 1.0, y + r * 0.62); ctx.lineTo(r * 0.95, y + r * 0.45); ctx.lineTo(r * 0.2, y + r * 0.5); ctx.closePath(); ctx.fill(); }
+      else line([r * 0.55, y + r * 0.62, r * 0.85, y + r * 0.6], '#6a3a30', 0.6);
+    };
+    // a sleeved arm from the shoulder to a hand
+    const arm = (sx, sy, hx, hy, sleeve, bend = 2, elbow = null) => {
+      const mx = elbow ? elbow[0] : (sx + hx) / 2, my = elbow ? elbow[1] : (sy + hy) / 2 + bend;
+      inked([sx, sy, mx, my, hx, hy], sleeve, 2.6);
+      ell(hx, hy, 1.6, 1.5, skin, INK, 0, 0.7);
+    };
+    const boots = (trou, boot, h = 9) => legs(trou, boot, h, 3.4, 0.6);
+    const lantern = (x, y) => {
+      line([x, y - 2.6, x, y - 1.6], STRAP, 0.6);
+      poly([x - 1.3, y - 1.6, x + 1.3, y - 1.6, x + 1.6, y + 1.8, x - 1.6, y + 1.8], night ? '#ffd27a' : '#e8c070', INK, 0.6);
+      line([x - 1.6, y + 1.8, x + 1.6, y + 1.8], '#3a3030', 0.9);
+      if (night) glow(x, y, 9, 'rgba(255,200,110,0.55)');
+    };
     if (u.kind === 'warden') {
-      legs('#4a4a52', '#2a2220', 9);
-      // back arm holding the shield strap
-      coat(-21, -8, 5, 6.2, '#8a8e96');
-      poly([-4.6, -20, 4.6, -20, 5.4, -9, -5.4, -9], me.main); poly([-1.2, -20, 1.2, -20, 1.4, -9, -1.4, -9], me.light, null);
-      line([-5.4, -10, 5.4, -10], '#4a3420', 1.6);
-      head(-25, 4, skin, skinD); ctx.fillStyle = '#20141a'; ctx.fillRect(1.6, -26, 1.1, 1.3);
-      // kettle helm
-      poly([-6.4, -26.4, 6.4, -26.4, 5, -27.8, 3.4, -31, -3.4, -31, -5, -27.8], '#9aa0a8'); line([-6.4, -26.4, 6.4, -26.4], '#c8ccd2', 0.9);
-      // spear: thrusts forward on a strike
+      // militia in a padded coat and teal tabard: spear, round shield, helm and a lantern at the hip
       const th = sw * 6;
-      inked([-8 + th, -14, 16 + th, -19], '#7a5230', 1.6);
-      poly([16 + th, -21.4, 22 + th, -19.6, 16 + th, -17.2], '#d8dce2');
-      ell(5 + th * 0.4, -15, 1.8, 1.8, skin);
-      // round shield on the near side
-      ell(3, -15, 6.2, 7.4, me.dark); ell(3, -15, 4.4, 5.4, me.main, null); ell(3, -15, 1.6, 1.8, '#c8b070');
+      boots('#4a4a52', '#2a2220', 9);
+      inked([-2, -19, 2, -15, 6 + th * 0.6, -16], shade('#7a6a58', -0.25), 2.6);
+      coat(-21, -8, 5, 6.2, '#7a6a58');
+      for (let k = 0; k < 3; k++) line([-4.8 + k * 0.2, -17.5 + k * 3, 5.2 - k * 0.1, -17.8 + k * 3], shade('#7a6a58', -0.35), 0.6);
+      poly([-3.8, -20.5, 3.8, -20.5, 4.4, -9, 0, -7.6, -4.4, -9], me.main);
+      ctx.fillStyle = me.dark; ctx.beginPath(); ctx.moveTo(-3.8, -20.5); ctx.lineTo(-1.4, -20.5); ctx.lineTo(-1.8, -8.4); ctx.lineTo(-4.4, -9); ctx.closePath(); ctx.fill();
+      line([-1.2, -16, 1.2, -16], me.light, 1); line([0, -17.4, 0, -14.4], me.light, 1);
+      line([-5.4, -10.5, 5.6, -10.5], STRAP, 1.8); ctx.fillStyle = '#c8a860'; ctx.fillRect(0.4, -11.3, 1.4, 1.6);
+      lantern(-4.6, -7.5);
+      // pauldron
+      poly([-5.6, -21.4, 0.6, -21.8, 1.6, -18.6, -5.8, -17.6], STEEL); line([-5.4, -20, 0.8, -20.4], '#d4d8dc', 0.6);
+      face(-25.5, 4.1);
+      // nasal helm with a teal band
+      ctx.beginPath(); ctx.moveTo(-4.6, -26.4); ctx.quadraticCurveTo(-4.4, -31.8, 0, -32); ctx.quadraticCurveTo(4.6, -31.8, 4.8, -26.6); ctx.closePath();
+      ctx.fillStyle = STEEL; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 0.9; ctx.stroke();
+      ctx.fillStyle = STEELD; ctx.beginPath(); ctx.moveTo(-4.6, -26.4); ctx.quadraticCurveTo(-4.4, -31.8, 0, -32); ctx.quadraticCurveTo(-2, -30, -1.6, -26.6); ctx.closePath(); ctx.fill();
+      line([-4.8, -27, 4.9, -27.2], me.main, 1.3);
+      poly([3.4, -27.4, 4.6, -27.4, 4.4, -23.8, 3.8, -23.8], STEEL, INK, 0.5);
+      // spear with a pennant, thrust forward on a strike
+      inked([-9 + th, -13, 20 + th, -20.2], '#7a5230', 1.5);
+      poly([20 + th, -22.3, 26.5 + th, -20.7, 20 + th, -18.3], '#dce0e6'); line([20.6 + th, -20.3, 25 + th, -20.6], '#9aa0a8', 0.5);
+      const wv = Math.sin(t * 5 + id) * 0.8;
+      poly([14.2 + th, -19, 15.6 + th, -19.4, 13 + th, -15.6 + wv, 10.8 + th, -17 + wv * 0.5], me.main, INK, 0.6);
+      // round shield on the near side: rim, studs, a lantern emblem
+      ell(3, -15, 6.2, 7.4, '#6a4a2c'); ell(3, -15, 5, 6.1, me.dark, null);
+      ell(3, -15, 5, 6.1, null, '#c8a860', 0, 0.8);
+      for (let k = 0; k < 6; k++) { const a2 = k * 1.047 + 0.5; ctx.fillStyle = '#e0d0a0'; ctx.fillRect(3 + Math.cos(a2) * 5.6 - 0.4, -15 + Math.sin(a2) * 6.7 - 0.4, 0.9, 0.9); }
+      poly([1.8, -17.2, 4.2, -17.2, 4.6, -12.8, 1.4, -12.8], '#f0c860', INK, 0.5); line([3, -18.6, 3, -17.2], '#f0c860', 0.8);
+      // the spear hand shows past the shield rim
+      ell(10.6 + th, -17.8, 1.7, 1.6, skin, INK, 0, 0.7);
     } else {
       const mk = u.kind === 'marksman';
-      const coatC = mk ? '#3e4a36' : '#6a4e34';
-      legs(mk ? '#3a3a30' : '#4a3e34', '#241a14', 9);
-      coat(-21, -5, 4.6, mk ? 6 : 7, coatC);
-      line([-4.6, -14, 4.6, -14], '#2a1c10', 1.4);
-      poly([-4.6, -21, 4.6, -21, 3, -18, -3, -18], me.main); // scarf
-      head(-25, 3.9, skin, skinD); ctx.fillStyle = '#20141a'; ctx.fillRect(1.6, -26, 1.1, 1.3);
-      if (mk) { poly([-4.6, -27, 4.6, -27, 4, -30.5, -3.6, -30.5], '#2e3a2a'); poly([2, -27, 7.4, -26.6, 4, -28], '#2e3a2a'); }
-      else { ell(0, -27.6, 8, 2.2, '#4a3424'); poly([-4, -27.6, 4, -27.6, 3.4, -32, -3.4, -32], '#5a4030'); line([-3.8, -29.2, 3.8, -29.2], me.main, 1.2); }
-      // rifle: recoils on a shot
-      const rc = -sw * 2.4, len = mk ? 22 : 17;
-      at(rc, -16, -0.08 - sw * 0.12, () => {
-        inked([-6, 1, len, -1], '#5a3c22', 2.2);
-        line([2, -0.4, len + 1, -1.6], '#5a5e66', 1.4);
-        if (mk) { poly([4, -3.4, 10, -3.6, 10, -1.8, 4, -1.6], '#2a2a2e'); }
-        if (sw > 0.7) { glow(len + 3, -1.6, 7, 'rgba(255,220,140,0.95)'); }
+      const coatC = mk ? '#4a5636' : '#7a5636', coatD = shade(coatC, -0.32);
+      const rc = -sw * 2.4, len = mk ? 23 : 17, aim = -0.08 - sw * 0.12;
+      const grip = (dx) => ({ x: rc + Math.cos(aim) * dx, y: -16 + Math.sin(aim) * dx });
+      const g1 = grip(-1), g2 = grip(mk ? 9 : 7.5);
+      // backpack and bedroll behind
+      poly([-7.8, -20.5, -3.6, -21, -3.4, -12, -7.6, -12.4], mk ? '#3a4430' : '#5a4630');
+      ell(-5.6, -21.6, 2.6, 1.5, mk ? '#6a6a4a' : '#8a7a5a', INK, 0, 0.7);
+      boots(mk ? '#3a3a30' : '#4a4438', '#241a14', 9);
+      // far arm reaches the fore-grip
+      arm(-1.5, -19.2, g2.x, g2.y, coatD, 0, [2.6 + rc, -14]);
+      // a long coat whose tails swing with the stride
+      const flap = step * 1.2;
+      poly([-4.6, -21, 4.6, -21, 6.2 + flap, -4.6, 2, -5.8, -1.6, -4.8, -6.8 - flap * 0.6, -4.2], coatC);
+      ctx.fillStyle = coatD; ctx.beginPath(); ctx.moveTo(-4.6, -21); ctx.lineTo(-0.8, -21); ctx.lineTo(-1.6, -4.8); ctx.lineTo(-6.8 - flap * 0.6, -4.2); ctx.closePath(); ctx.fill();
+      line([1.2, -20, 1.8, -6], shade(coatC, -0.45), 0.6);
+      // bandolier with shells, belt
+      line([-4, -20.5, 4.4, -12.4], STRAP, 1.6);
+      for (let k = 1; k <= 4; k++) { const px = lerp(-4, 4.4, k / 5), py = lerp(-20.5, -12.4, k / 5); ctx.fillStyle = '#c8a050'; ctx.fillRect(px - 0.5, py - 1.2, 1, 1.4); }
+      line([-5.2, -12.2, 5.4, -12.2], STRAP, 1.5);
+      if (mk) {
+        // hooded cloak in rags, teal armband
+        poly([-5.6, -22, 5, -22, 4.2, -17, -6.4, -16], '#3e4a30');
+        for (let k = 0; k < 5; k++) line([-5.8 + k * 2.2, -16.4, -6 + k * 2.2 + Math.sin(t * 2 + k) * 0.3, -14.2], '#3e4a30', 0.9);
+      } else {
+        poly([-4.8, -21.5, 4.8, -21.5, 3.4, -18.6, -1, -18, -3.4, -18.6], me.main); // scarf
+        poly([-3.4, -19, -1, -18.2, -3.6 - Math.sin(t * 4 + id), -14.6, -5.4, -15.2], me.main, INK, 0.6);
+      }
+      face(-25.5, 4.1, { hood: mk });
+      if (mk) {
+        // deep hood over the head, shade across the face
+        ctx.beginPath(); ctx.moveTo(-5, -21.4); ctx.quadraticCurveTo(-6.6, -31, 0.4, -31.2); ctx.quadraticCurveTo(5.4, -31, 5, -26.4); ctx.lineTo(3, -27.2); ctx.quadraticCurveTo(1.2, -25, -1.4, -21.6); ctx.closePath();
+        ctx.fillStyle = '#3e4a30'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 0.9; ctx.stroke();
+        ctx.fillStyle = 'rgba(20,24,16,0.35)'; ctx.fillRect(1.4, -27.2, 3.6, 1.6);
+        line([-3.4, -16.6, -0.6, -17], me.main, 1.6);
+      } else {
+        // wide-brimmed hat with a teal band, tilted a little
+        at(0, -28.9, -0.06, () => {
+          ell(0.4, 0, 8.2, 2.1, '#4a3424');
+          poly([-3.8, 0, 4, 0, 3.4, -4.4, 0.4, -3.6, -3.2, -4.4], '#5a4030');
+          line([-3.7, -1.1, 3.9, -1.1], me.main, 1.2);
+        });
+      }
+      // rifle: wooden stock, steel barrel, recoils on a shot
+      at(rc, -16, aim, () => {
+        poly([-7, 0.4, -1, -0.6, 2, 0.4, 2, 1.6, -6.4, 3], '#6a4426');
+        inked([1, 0.2, len - 3, -0.6], '#6a4426', 2);
+        line([1, -0.8, len + 1, -1.6], STEELD, 1.5); line([1, -1.2, len + 1, -1.9], '#c0c6ce', 0.5);
+        poly([2.4, -0.8, 4.4, -0.8, 4.4, 1, 2.4, 1], STEELD, INK, 0.5);
+        if (mk) { poly([3.4, -3.8, 11, -4, 11, -2, 3.4, -1.8], '#2a2a2e'); ell(11, -3, 0.8, 1.1, '#8ad0e0', INK, 0, 0.5); line([3, -1.6, 2.6, 2.4], STRAP, 0.6); }
+        if (sw > 0.7) { glow(len + 3, -1.6, 7, 'rgba(255,220,140,0.95)'); poly([len + 1, -1.6, len + 5, -3.4, len + 4, -1.4, len + 6, -0.2, len + 1, -1], '#fff2b0', null); }
       });
-      ell(3 + rc, -15.4, 1.8, 1.8, skin);
+      // near arm at the trigger
+      arm(0.8, -19, g1.x + 1, g1.y + 0.8, coatC, 0, [-2.8 + rc * 0.5, -14.4]);
     }
     ctx.restore();
     return;
