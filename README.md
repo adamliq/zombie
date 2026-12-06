@@ -1,1 +1,53 @@
-# zombie
+# Last Lantern
+
+An isometric real-time strategy game of base defence against the dead. It runs in the browser with no build step or dependencies: open `index.html`.
+
+You hold a colony at the centre of a fogged frontier. By day you gather, build and push the lamplight outwards. At dusk the game announces which edges tonight's horde will come from. At night the horde arrives. Survive every night of the campaign (6, 9 or 12) to win. Each night is bigger than the last. The middle night and the final night bring an Abomination, and the final night comes from all four edges.
+
+It reuses the RTS view from **Kilnblood** (`adamliq/remake`). That covers the 2:1 isometric projection, the terrain baked onto a canvas once, camera pan and zoom, depth sorting, the fog texture, the minimap, box select and the bottom command tablet. The game is built on that view as a new design.
+
+## How to play
+
+- **Economy.** Colonists (shown as *pop*, from the Hall and Shacks) staff your buildings. When fewer colonists than jobs exist, everything works at reduced efficiency. Food comes from Farms and Hunter's Lodges. Sawmills, Quarries and Mines produce only if forest, crag/hill or ore lies within their radius.
+- **Lamplight.** You can only build inside lit ground. Lamps extend it. Light also drives back the night overlay.
+- **Walls.** Drag to lay a palisade or stone wall line. The dead route around walls when a way round exists, and batter through the weakest point when one doesn't. Gates let your fighters through.
+- **Infection.** Zombies clawing at a Shack build up an infection meter on it. At 100% the residents turn. Defend houses or keep them inside the walls.
+- **Noise.** Sawmills, quarries, mines and gunfire make noise that wakes dormant packs in the fog. A Flare (V) makes a loud noise somewhere else on purpose, pulling the dead away.
+- **Nests** breed wanderers until you burn them out. **Crates** in the wilds hold supplies.
+- If a night goes wrong, the pause menu offers **Back to the dawn of day N**.
+
+### Controls
+
+| Input | Action |
+| --- | --- |
+| Left-click / drag | Select / box select |
+| Right-click | Move, attack, or set the barracks rally point |
+| Edge pan, middle-drag, arrow keys | Move the camera |
+| Mouse wheel | Zoom |
+| `+` / `-` | Game speed (0.5× to 3×) |
+| `B` then a letter | Build palette (Q W E R T Y A S D F G Z X C) |
+| `V` | Flare |
+| `A` / `S` / `H` | Attack-move / stop / hold |
+| Ctrl+0–9, 0–9 | Set / recall a control group (double-tap to centre on it) |
+| `Tab` | Select all fighters |
+| `.` | Next idle fighter |
+| `Home` | Centre on the Hall |
+| `Del` | Demolish the selected building |
+| Space / `P` | Pause (orders still work while paused) |
+| `Esc` | Cancel / deselect / pause menu |
+| `F1` | Help and bestiary |
+
+## Code map
+
+| File | Contents |
+| --- | --- |
+| `js/data.js` | Terrain, biomes, buildings, units, zombies, research, difficulty |
+| `js/map.js` | Procedural map: clearing, guaranteed resources, river, roads, nests, packs |
+| `js/sim.js` | Fixed-step simulation: economy, light, flow field, combat, hordes, day/night |
+| `js/render.js` | Iso renderer, fog, night lighting, edge warnings, minimap (from Kilnblood) |
+| `js/scenery.js` | Terrain painter (from Kilnblood) and building art |
+| `js/sprites.js` | Survivors and the dead |
+| `js/audio.js` | Synthesised Web Audio sound effects and night music |
+| `js/ui.js` | Input, selection, command card, HUD |
+| `js/main.js` | App shell: menus, setup, loop, dawn snapshots, end screen |
+| `docs/RESEARCH.md` | Genre research and how it shaped the design |

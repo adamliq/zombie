@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Last Lantern</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="The colony and the land around it"></canvas>
+
+<div id="hud" hidden>
+  <header id="top">
+    <div class="res wood" title="Wood: from sawmills near woods, and the Hall."><span class="ri">🪵</span><b id="r-wood">0</b><small id="rr-wood"></small></div>
+    <div class="res stone" title="Stone: from quarries near crags and rises."><span class="ri">🪨</span><b id="r-stone">0</b><small id="rr-stone"></small></div>
+    <div class="res iron" title="Iron: from mines on ore seams."><span class="ri">⛓️</span><b id="r-iron">0</b><small id="rr-iron"></small></div>
+    <div class="res coin" title="Coin: paid by the Hall and by every Shack."><span class="ri">🪙</span><b id="r-coin">0</b><small id="rr-coin"></small></div>
+    <div class="res pop" title="Colonists, and how many your work buildings need. Short of hands, everything slows."><span class="ri">👥</span><b id="r-pop">0</b><small id="r-need"></small></div>
+    <div class="res food" title="Spare food (used / produced). Shacks and fighters need spare food."><span class="ri">🌾</span><b id="r-food">0</b><small id="r-food2"></small></div>
+    <div class="grow"></div>
+    <span id="clock">Day 1</span>
+    <button id="b-speed" class="tb" title="Game speed (+ / -)">1×</button>
+    <button id="b-pause" class="tb" title="Pause (Space)">❚❚</button>
+    <button id="b-help" class="tb" title="How to play (F1)">?</button>
+    <button id="b-menu" class="tb" title="Menu (Esc)">Menu</button>
+  </header>
+
+  <div id="alerts" aria-live="polite"></div>
+  <div id="hint" hidden><p id="hint-text"></p><div class="row"><button id="hint-next">Next tip</button><button id="hint-hide">Hide tips</button></div></div>
+  <div id="pausedTag" hidden>Paused</div>
+
+  <footer id="bottom">
+    <section id="sel" aria-label="Selection"></section>
+    <section id="cmds" aria-label="Commands"></section>
+    <section id="spells" aria-label="Extra" hidden></section>
+    <section id="mini"><canvas id="minimap" width="220" height="112" aria-label="Map"></canvas></section>
+  </footer>
+  <div id="tip" hidden></div>
+</div>
+
+<div id="modal" hidden><div class="panel" id="modal-body" role="dialog" aria-modal="true"></div></div>
+<div id="screen"></div>
+
+<script src="js/data.js"></script>
+<script src="js/util.js"></script>
+<script src="js/map.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/render.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/scenery.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
