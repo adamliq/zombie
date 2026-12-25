@@ -11,6 +11,8 @@ const ICONS = {
   flare: '<path d="M12 2c1.5 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 1-5 1 1 1.5 2 1.5 3C11 7 11 4.5 12 2zM10 17h4v5h-4z"/>',
   research: '<path d="M4 4h7a3 3 0 0 1 1 .2V20a3 3 0 0 0-1-.2H4zM20 4h-7v16h7z"/>',
   select: '<path d="M7 2v12l3-3 2.5 6 2-1-2.5-6H16z"/>',
+  deselect: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3a7 7 0 0 1 5.6 11.2L7.8 6.4A7 7 0 0 1 12 5zm-5.6 2.8l9.8 9.8A7 7 0 0 1 6.4 7.8z"/>',
+  group: '<path d="M8 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm8 0a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM2 19c0-3.3 2.7-6 6-6s6 2.7 6 6zm12.5 0a7.4 7.4 0 0 0-2-4.9A6 6 0 0 1 22 19z"/>',
   upgrade: '<path d="M12 2l8 8h-5v4H9v-4H4zM9 16h6v2H9zM9 20h6v2H9z"/>',
   arms: '<path d="M14.5 2L22 9.5l-2 2-1.6-1.6-7.9 7.9 1.5 1.5-1.4 1.4-1.5-1.5L5 22l-3-3 3.8-4.1-1.5-1.5 1.4-1.4 1.5 1.5 7.9-7.9L13.5 4z"/>',
   armour: '<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5zm0 3.2L7 7v4c0 3.4 2.2 6.4 5 7.8z"/>',
@@ -32,6 +34,7 @@ class UI {
     this.portraits = new Map();
     this.keys = new Set();
     this.bind();
+    if (window.matchMedia && matchMedia('(pointer: coarse)').matches) this.setTouch(true);
   }
   attach(game, renderer) {
     this.g = game; this.r = renderer;
@@ -56,7 +59,7 @@ class UI {
     window.addEventListener('keydown', e => this.onKey(e));
     window.addEventListener('keyup', e => this.keys.delete(e.key));
     window.addEventListener('blur', () => this.keys.clear());
-    document.addEventListener('mouseleave', () => { this.mouseS = null; });
+    document.addEventListener('mouseleave', () => { if (!this.touchMode) this.mouseS = null; });
     const mm = this.mini; let mdrag = false;
     const mmGo = e => { const r = mm.getBoundingClientRect(); return this.r.miniToWorld((e.clientX - r.left) * (mm.width / r.width), (e.clientY - r.top) * (mm.height / r.height), mm.width); };
     mm.addEventListener('contextmenu', e => e.preventDefault());
@@ -75,19 +78,49 @@ class UI {
     this.el('hint-hide').onclick = () => { this.hintsOn = false; this.renderHint(); };
     this.el('hint-next').onclick = () => { this.hintIdx = (this.hintIdx + 1) % HINTS.length; this.renderHint(); };
     document.addEventListener('pointerover', e => {
-      const b = e.target.closest && e.target.closest('[data-tip]'), tip = this.el('tip');
-      if (!b) { tip.hidden = true; return; }
-      tip.innerHTML = b.dataset.tip; tip.hidden = false;
-      const r = b.getBoundingClientRect(), tr = tip.getBoundingClientRect();
-      tip.style.left = clamp(r.left + r.width / 2 - tr.width / 2, 8, innerWidth - tr.width - 8) + 'px';
-      tip.style.top = Math.max(8, r.top - tr.height - 10) + 'px';
+      const b = e.target.closest && e.target.closest('[data-tip]');
+      if (!b) { this.el('tip').hidden = true; return; }
+      this.showTip(b, e.pointerType === 'touch');
     });
-    this.el('cmds').addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (b) { Sound.init(); this.act(b.dataset.act, b.dataset.arg); } });
+    // on a touchscreen, spending and demolishing take a second tap: the first shows what it costs
+    const CONFIRM = new Set(['research', 'upgrade', 'unitup', 'demolish']);
+    this.el('cmds').addEventListener('click', e => {
+      const b = e.target.closest('button[data-act]'); if (!b) return;
+      Sound.init();
+      const act = b.dataset.act, arg = b.dataset.arg || '', now = performance.now();
+      if (this.touchMode && CONFIRM.has(act) && !b.classList.contains('known')) {
+        const a = this.armedBtn;
+        if (!a || a.act !== act || a.arg !== arg || now - a.t > 4000) {
+          this.armedBtn = { act, arg, t: now };
+          for (const o of this.el('cmds').querySelectorAll('.armed')) o.classList.remove('armed');
+          b.classList.add('armed'); this.showTip(b, true, 4000); Sound.play('click'); return;
+        }
+      }
+      this.armedBtn = null; this.el('tip').hidden = true;
+      this.act(act, b.dataset.arg);
+    });
+    this.el('pb-go').onclick = () => { if (this.placing && BUILDINGS[this.placing]) { this.targetUp(); this.pbSig = ''; } };
+    this.el('pb-x').onclick = () => { this.cancelTarget(); this.pbSig = ''; };
+    const full = this.el('b-full');
+    if (document.fullscreenEnabled) full.classList.add('can');
+    full.onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); };
     this.el('sel').addEventListener('click', e => {
       const b = e.target.closest('button[data-id]'); if (b) { this.select([+b.dataset.id]); return; }
       const q = e.target.closest('button[data-q]'); if (q && this.selBld) { this.g.cancelTrain(this.selBld, +q.dataset.q); this.selSig = ''; }
     });
     this.touches = new Map();
+  }
+  showTip(b, touch, ms = 2600) {
+    const tip = this.el('tip'); clearTimeout(this.tipT);
+    tip.innerHTML = b.dataset.tip; tip.hidden = false;
+    const r = b.getBoundingClientRect(), tr = tip.getBoundingClientRect();
+    if (r.top - tr.height - 10 < 8 && r.left - tr.width - 10 > 8) { // no room above: beside it
+      tip.style.left = (r.left - tr.width - 10) + 'px'; tip.style.top = clamp(r.top + r.height / 2 - tr.height / 2, 8, innerHeight - tr.height - 8) + 'px';
+    } else {
+      tip.style.left = clamp(r.left + r.width / 2 - tr.width / 2, 8, innerWidth - tr.width - 8) + 'px';
+      tip.style.top = Math.max(8, r.top - tr.height - 10) + 'px';
+    }
+    if (touch) this.tipT = setTimeout(() => { tip.hidden = true; }, ms);
   }
   zoomAt(sx, sy, f) {
     const r = this.r, before = r.s2b(sx, sy);
@@ -99,12 +132,26 @@ class UI {
     if (!this.playing) return;
     Sound.init(); this.el('tip').hidden = true;
     if (e.pointerType === 'touch') {
+      this.setTouch(true);
       this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (this.touches.size === 2) { this.box = null; clearTimeout(this.lpT); this.pinch = this.pinchState(); return; }
+      if (this.touches.size >= 2) { this.box = null; clearTimeout(this.lpT); this.tdown = null; this.pinch = this.pinchState(); return; }
       this.tdown = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
-      this.lpT = setTimeout(() => { if (this.tdown && !this.tdown.moved) { this.tdown.long = true; const w = this.r.s2w(e.clientX, e.clientY); this.commandAt(w.x, w.y, this.pick(e.clientX, e.clientY)); } }, 450);
+      // placing a building: the finger drags the ghost (or the wall line); nothing is built until Place is tapped
+      if (this.placing && BUILDINGS[this.placing]) {
+        this.tdown.place = true; this.mouseS = { x: e.clientX, y: e.clientY }; this.mouseW = this.r.s2w(e.clientX, e.clientY);
+        const d = BUILDINGS[this.placing];
+        if (d.wall || d.trap) this.targetDown(e); else { this.drag = null; this.updateGhost(); }
+        return;
+      }
+      // hold still to start a selection box
+      this.lpT = setTimeout(() => {
+        const td = this.tdown; if (!td || td.moved || this.placing) return;
+        td.long = true; this.box = { x0: td.x, y0: td.y, x1: td.x, y1: td.y, shift: false };
+        if (navigator.vibrate) navigator.vibrate(12);
+      }, 380);
       return;
     }
+    if (e.pointerType === 'mouse') this.setTouch(false);
     this.mouseS = { x: e.clientX, y: e.clientY };
     if (e.button === 1) { this.pan = { x: e.clientX, y: e.clientY }; e.preventDefault(); return; }
     if (e.button === 2) {
@@ -129,10 +176,12 @@ class UI {
         const s = this.pinchState(); this.zoomAt(s.cx, s.cy, s.d / this.pinch.d);
         this.r.cam.x -= (s.cx - this.pinch.cx) / this.r.cam.z; this.r.cam.y -= (s.cy - this.pinch.cy) / this.r.cam.z; this.r.clampCam(); this.pinch = s; return;
       }
-      if (this.tdown) {
-        if (Math.hypot(e.clientX - this.tdown.x, e.clientY - this.tdown.y) > 10) this.tdown.moved = true;
-        if (this.tdown.moved && !this.placing) { this.r.cam.x -= (e.clientX - prev.x) / this.r.cam.z; this.r.cam.y -= (e.clientY - prev.y) / this.r.cam.z; this.r.clampCam(); }
-        if (this.placing) { this.mouseS = { x: e.clientX, y: e.clientY }; }
+      const td = this.tdown;
+      if (td) {
+        if (Math.hypot(e.clientX - td.x, e.clientY - td.y) > 10) td.moved = true;
+        if (td.place) { this.mouseS = { x: e.clientX, y: e.clientY }; this.mouseW = this.r.s2w(e.clientX, e.clientY); this.updateGhost(); }
+        else if (td.long && this.box) { this.box.x1 = e.clientX; this.box.y1 = e.clientY; }
+        else if (td.moved) { this.r.cam.x -= (e.clientX - prev.x) / this.r.cam.z; this.r.cam.y -= (e.clientY - prev.y) / this.r.cam.z; this.r.clampCam(); }
       }
       return;
     }
@@ -146,10 +195,15 @@ class UI {
       this.touches.delete(e.pointerId); clearTimeout(this.lpT);
       if (this.touches.size < 2) this.pinch = null;
       const td = this.tdown; this.tdown = null;
-      if (td && !td.long && (!td.moved || this.placing) && performance.now() - td.t < 1500) {
-        if (this.placing) { this.mouseS = { x: e.clientX, y: e.clientY }; this.targetDown(e); this.targetUp(e); return; }
-        this.clickSelect(e.clientX, e.clientY, false);
+      if (!td) return;
+      if (td.place) return; // the ghost stays where the finger left it, waiting for Place
+      if (td.long) {
+        const b = this.box; this.box = null;
+        if (b && (Math.abs(b.x1 - b.x0) > 12 || Math.abs(b.y1 - b.y0) > 12)) this.boxSelect(b);
+        else { const t = this.pick(td.x, td.y); if (t && t.cls === 'unit' && !t.z) this.selectKindOnScreen(t); }
+        return;
       }
+      if (!td.moved && performance.now() - td.t < 700) this.tapAt(e.clientX, e.clientY);
       return;
     }
     if (e.button === 1) { this.pan = null; return; }
@@ -166,6 +220,25 @@ class UI {
     if (!t || t.side !== 0) return;
     const W = this.cv.clientWidth, H = this.cv.clientHeight, onScreen = (x, y) => { const s = this.r.w2s(x, y); return s.x >= 0 && s.y >= 0 && s.x <= W && s.y <= H; };
     if (t.cls === 'unit') this.select(this.g.units.filter(u => !u.z && u.kind === t.kind && onScreen(u.x, u.y)).map(u => u.id), e.shiftKey);
+  }
+  selectKindOnScreen(t, add) {
+    const W = this.cv.clientWidth, H = this.cv.clientHeight, onScreen = (x, y) => { const s = this.r.w2s(x, y); return s.x >= 0 && s.y >= 0 && s.x <= W && s.y <= H; };
+    this.select(this.g.units.filter(u => !u.z && u.kind === t.kind && onScreen(u.x, u.y)).map(u => u.id), add);
+  }
+  // one finger, one tap: aim a targeted command; order selected fighters; or select
+  tapAt(sx, sy) {
+    const w = this.r.s2w(sx, sy), t = this.pick(sx, sy), now = performance.now();
+    if (this.placing) { this.targetDown({ clientX: sx, clientY: sy }); this.cmdSig = ''; return; }
+    const last = this.lastTap; this.lastTap = { t: now, id: t && t.id, x: sx, y: sy };
+    if (t && t.cls === 'unit' && !t.z && last && last.id === t.id && now - last.t < 380) { this.selectKindOnScreen(t); return; }
+    if (this.selUnits.length && (!t || t.side === 1)) { this.commandAt(w.x, w.y, t); return; }
+    this.clickSelect(sx, sy, false);
+  }
+  setTouch(on) {
+    if (this.touchMode === on) return;
+    this.touchMode = on; document.body.classList.toggle('touch', on);
+    this.cmdSig = '';
+    if (on) this.mouseS = null;
   }
   pick(sx, sy) {
     const g = this.g, r = this.r, z = r.cam.z;
@@ -266,6 +339,7 @@ class UI {
     const d = BUILDINGS[kind];
     if (d && d.needs && !this.g.has(d.needs)) { this.err(`Needs ${RESEARCH[d.needs].name}. Research it at the Lantern Hall.`); return; }
     this.placing = kind; this.drag = null; this.cv.classList.add('target'); this.cmdSig = '';
+    if (this.touchMode) { this.mouseS = { x: this.cv.clientWidth * (innerWidth > innerHeight ? 0.42 : 0.5), y: this.cv.clientHeight * 0.48 }; this.mouseW = this.r.s2w(this.mouseS.x, this.mouseS.y); this.updateGhost(); }
     Sound.play('click');
   }
   err(msg) { this.toast(msg, 'bad'); Sound.play('error'); }
@@ -286,6 +360,8 @@ class UI {
       case 'flare': if (g.flareCd > 0) this.err('The flare gun is reloading'); else if (!g.canAfford(FLARE.cost)) this.err('Not enough coin'); else { this.placing = 'flare'; this.cv.classList.add('target'); } break;
       case 'demolish': { const b = this.selBld; if (b) { g.demolish(b); this.select([]); } break; }
       case 'idle': this.nextIdle(); break;
+      case 'deselect': this.cancelTarget(); this.select([]); this.mode = 'ctx'; break;
+      case 'allf': this.select(g.units.filter(u => !u.z).map(u => u.id)); break;
       case 'upgrade': { const b = this.selBld; if (b) { const e = g.upgrade(b); if (e) this.err(e); this.cmdSig = ''; this.selSig = ''; } break; }
       case 'unitup': { const [kind, track] = arg.split(':'); const e = g.buyUnitUp(kind, track); if (e) this.err(e); this.cmdSig = ''; this.selSig = ''; break; }
     }
@@ -324,18 +400,37 @@ class UI {
     const u = idle[this.idleK]; this.select([u.id]); this.r.centerOn(u.x, u.y);
   }
 
+  // on a touchscreen: what is being placed or aimed, with Place and Cancel
+  updatePlacebar() {
+    const pb = this.el('placebar'), g = this.g, kind = this.placing;
+    if (!this.touchMode || !kind) { if (!pb.hidden) pb.hidden = true; this.pbSig = ''; return; }
+    const d = BUILDINGS[kind]; let text, ok = false;
+    if (d) {
+      const tiles = this.ghostTiles || [];
+      const good = tiles.filter(t => !g.placeError(kind, t.x, t.y)).length;
+      const err = tiles.length && !good ? g.placeError(kind, tiles[0].x, tiles[0].y) : '';
+      ok = good > 0;
+      text = err ? `<b class="bad">${err}</b>` : `${d.name}${tiles.length > 1 ? ` ×${good}` : ''}: drag to move${d.wall || d.trap ? ', drag again to draw a line' : ''}`;
+    } else text = kind === 'amove' ? 'Tap where to attack-move' : kind === 'rally' ? 'Tap to set the rally point' : 'Tap where the flare should land';
+    const sig = kind + text + ok;
+    if (sig === this.pbSig) return; this.pbSig = sig;
+    this.el('pb-text').innerHTML = text;
+    const go = this.el('pb-go'); go.hidden = !d; go.disabled = !ok;
+    pb.hidden = false;
+  }
   // ── per-frame update ──────────────────────────────────
   update(dt) {
     const g = this.g; if (!g) return;
     this.mouseW = this.mouseS ? this.r.s2w(this.mouseS.x, this.mouseS.y) : null;
     if (this.placing && BUILDINGS[this.placing]) this.updateGhost();
+    this.updatePlacebar();
     if (this.mouseS && !this.box) { const p = this.pick(this.mouseS.x, this.mouseS.y); this.hoverId = p ? p.id : null; }
     // camera: keys and screen edges
     const sp = 900 * dt / this.r.cam.z;
     let dx = 0, dy = 0;
     if (this.keys.has('ArrowLeft')) dx -= sp; if (this.keys.has('ArrowRight')) dx += sp;
     if (this.keys.has('ArrowUp')) dy -= sp; if (this.keys.has('ArrowDown')) dy += sp;
-    if (this.app.settings.edgePan && this.mouseS && !this.pan && document.hasFocus()) {
+    if (this.app.settings.edgePan && this.mouseS && !this.pan && !this.touchMode && document.hasFocus()) {
       const m = 8, W = innerWidth, H = innerHeight, s = this.mouseS;
       if (s.x <= m) dx -= sp; if (s.x >= W - m) dx += sp; if (s.y <= m) dy -= sp; if (s.y >= H - m) dy += sp;
     }
@@ -496,12 +591,14 @@ class UI {
       }
       h.push(this.btn({ act: 'flare', key: 'V', icon: 'flare', tip: `<h4>Flare <kbd>V</kbd></h4><div>${costHtml(FLARE.cost, g)}</div><p>Fire a burning flare anywhere. Its light and noise pull every dead thing within ${FLARE.radius} tiles toward it for a while. Use it to lead a horde into a kill zone, or away from a weak wall.</p>`, off: g.flareCd > 0 || !g.canAfford(FLARE.cost), cd: g.flareCd > 0 ? g.flareCd / FLARE.cd * 100 : 0, c: '25c' }));
       if (us.length || b) h.push(this.btn({ act: 'back', key: 'B', icon: 'back', tip: '<h4>Back <kbd>B</kbd></h4>' }));
+      else h.push(this.btn({ act: 'allf', icon: 'group', tip: '<h4>All fighters <kbd>Tab</kbd></h4><p>Select every fighter you have.</p>' }));
     } else if (us.length) {
       h.push(this.btn({ act: 'amove', key: 'A', icon: 'amove', tip: '<h4>Attack-move <kbd>A</kbd></h4><p>Walk there, fighting anything met on the way.</p>' }));
       h.push(this.btn({ act: 'stop', key: 'S', icon: 'stop', tip: '<h4>Stop <kbd>S</kbd></h4><p>Stand guard here.</p>' }));
       h.push(this.btn({ act: 'hold', key: 'H', icon: 'hold', tip: '<h4>Hold position <kbd>H</kbd></h4><p>Never move; only fight what comes in range. Good on a wall line.</p>' }));
       h.push(this.btn({ act: 'idle', key: '.', icon: 'select', tip: '<h4>Next idle fighter <kbd>.</kbd></h4>' }));
       h.push(this.btn({ act: 'palette', key: 'B', icon: 'build', tip: '<h4>Build <kbd>B</kbd></h4><p>Open the building tablet.</p>' }));
+      h.push(this.btn({ act: 'deselect', icon: 'deselect', tip: '<h4>Deselect <kbd>Esc</kbd></h4>' }));
     } else if (b && b.side === 0) {
       if (b.kind === 'hall') {
         for (const [i, key] of RESEARCH_ORDER.entries()) {
@@ -512,6 +609,7 @@ class UI {
         h.push(this.upBtn(b));
         h.push(this.btn({ act: 'flare', key: 'V', icon: 'flare', tip: `<h4>Flare <kbd>V</kbd></h4><div>${costHtml(FLARE.cost, g)}</div><p>Pulls the dead within ${FLARE.radius} tiles toward where it lands.</p>`, off: g.flareCd > 0 || !g.canAfford(FLARE.cost), cd: g.flareCd > 0 ? g.flareCd / FLARE.cd * 100 : 0 }));
         h.push(this.btn({ act: 'palette', key: 'B', icon: 'build', tip: '<h4>Build <kbd>B</kbd></h4>' }));
+        h.push(this.btn({ act: 'deselect', icon: 'deselect', tip: '<h4>Deselect <kbd>Esc</kbd></h4>' }));
       } else {
         if (b.kind === 'barracks') {
           for (const kind of ['warden', 'ranger', 'marksman']) {
@@ -531,8 +629,11 @@ class UI {
         h.push(this.upBtn(b));
         h.push(this.btn({ act: 'demolish', key: 'X', icon: 'demolish', tip: `<h4>Demolish <kbd>X</kbd></h4><p>Tear it down for ${b.built < 1 ? '90%' : 'some'} of its cost back.</p>` }));
         h.push(this.btn({ act: 'palette', key: 'B', icon: 'build', tip: '<h4>Build <kbd>B</kbd></h4>' }));
+        h.push(this.btn({ act: 'deselect', icon: 'deselect', tip: '<h4>Deselect <kbd>Esc</kbd></h4>' }));
       }
     } else h.push(this.btn({ act: 'palette', key: 'B', icon: 'build', tip: '<h4>Build <kbd>B</kbd></h4>' }));
     box.innerHTML = h.join('');
+    const a = this.armedBtn;
+    if (a && performance.now() - a.t < 4000) for (const o of box.querySelectorAll('button[data-act]')) if (o.dataset.act === a.act && (o.dataset.arg || '') === a.arg) o.classList.add('armed');
   }
 }

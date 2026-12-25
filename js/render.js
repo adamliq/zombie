@@ -37,7 +37,7 @@ class Renderer {
 
   // ── frame ──────────────────────────────────────────────────
   frame(dt, ui) {
-    const g = this.g, ctx = this.ctx, cv = this.cv, dpr = Math.min(2, window.devicePixelRatio || 1);
+    const g = this.g, ctx = this.ctx, cv = this.cv, dpr = Math.min(document.body.classList.contains('touch') ? 1.5 : 2, window.devicePixelRatio || 1);
     this.t += dt;
     const W = cv.clientWidth, H = cv.clientHeight;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }

@@ -223,6 +223,12 @@ const App = {
       <li>If the dead reach a Shack, its <b>infection</b> meter fills. If it fills completely, the residents turn. Fighters killed by the dead rise again.</li>
       <li>Burn out <b>nests</b> for salvage, and pick up supply caches in the wilds.</li></ul>
       <div class="bestiary">${zs}</div>
+      <h3>On a touchscreen</h3>
+      <ul><li><b>Tap</b> a fighter or building to select it. With fighters selected, tap the ground to send them there, or tap the dead to attack.</li>
+      <li><b>Drag</b> one finger to look around; <b>pinch</b> to zoom. Tap the minimap to jump.</li>
+      <li><b>Hold, then drag</b> to box-select fighters. <b>Double-tap</b> (or hold) a fighter to select all of that kind on screen.</li>
+      <li>To build, pick a building, <b>drag</b> its ghost into place (drag again for a wall line), then tap <b>✓ Place</b>.</li>
+      <li>Research, upgrades and demolishing take a <b>second tap</b> to confirm; the first shows the cost.</li></ul>
       <h3>Controls</h3>
       <div class="keys">
         <div><span>Select / box-select</span><span>Left click / drag</span></div>

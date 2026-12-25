@@ -41,6 +41,21 @@ It reuses the RTS view from **Kilnblood** (`adamliq/remake`). That covers the 2:
 | `Esc` | Cancel / deselect / pause menu |
 | `F1` | Help and bestiary |
 
+### On a phone or tablet
+
+The game works on touchscreens. On a phone held sideways the commands sit down the right edge and the map takes the rest; held upright, they sit under the map.
+
+| Gesture | Does |
+|---|---|
+| Tap | Select a fighter or building. With fighters selected, tapping the ground sends them there and tapping the dead attacks |
+| Drag / pinch | Look around / zoom |
+| Hold, then drag | Box-select fighters |
+| Double-tap or hold a fighter | Select all of that kind on screen |
+| Building | Pick it, drag its ghost into place (drag again for a wall line), then tap **✓ Place** |
+| Research, upgrades, demolish | Tap once to see the cost, tap again to confirm |
+
+The ⛶ button in the top bar goes full screen where the browser allows it.
+
 ## Code map
 
 | File | Contents |

@@ -2,7 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d1216">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Last Lantern">
 <title>Last Lantern</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,6 +29,7 @@
     <span id="clock">Day 1</span>
     <button id="b-speed" class="tb" title="Game speed (+ / -)">1×</button>
     <button id="b-pause" class="tb" title="Pause (Space)">❚❚</button>
+    <button id="b-full" class="tb" title="Full screen" aria-label="Full screen">⛶</button>
     <button id="b-help" class="tb" title="How to play (F1)">?</button>
     <button id="b-menu" class="tb" title="Menu (Esc)">Menu</button>
   </header>
@@ -31,6 +37,7 @@
   <div id="alerts" aria-live="polite"></div>
   <div id="hint" hidden><p id="hint-text"></p><div class="row"><button id="hint-next">Next tip</button><button id="hint-hide">Hide tips</button></div></div>
   <div id="pausedTag" hidden>Paused</div>
+  <div id="placebar" hidden><span id="pb-text"></span><button id="pb-go" class="go">✓ Place</button><button id="pb-x" aria-label="Cancel">✕</button></div>
 
   <footer id="bottom">
     <section id="sel" aria-label="Selection"></section>
