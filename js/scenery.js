@@ -59,6 +59,7 @@
     const cv = document.createElement('canvas');
     cv.width = N * TW; cv.height = N * TH + PAD + 20;
     const c = cv.getContext('2d');
+    if (!c) throw new Error(`no drawing surface for a ${cv.width}x${cv.height} map (canvas memory is full)`);
     this.terrainCv = cv;
     const col = t => B.col[t], lava = false;
     const tAt = (i, j) => (i < 0 || j < 0 || i >= N || j >= N) ? -1 : g.terr[j * N + i];

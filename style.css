@@ -354,3 +354,12 @@ body.touch #b-full.can{display:inline-block}
 body.touch #hint{left:calc(60px + env(safe-area-inset-left))}
 @media (max-width:700px) and (orientation:portrait){ #squads{top:84px} }
 @media (max-height:520px) and (orientation:landscape){ #squads{top:44px} #squads button{height:40px} }
+
+/* crash reporter */
+.diag{position:fixed;z-index:60;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);width:min(560px,calc(100vw - 20px));
+  background:#2a1414f5;border:1px solid #ff8a6a;border-radius:12px;padding:12px 14px;box-shadow:0 12px 40px #000c;color:#ffe9e0;-webkit-user-select:text;user-select:text}
+.diag h4{margin:0 0 4px;font:700 17px var(--sans)}
+.diag p{margin:0 0 8px;font-size:14px;color:#f0c8bc}
+.diag pre{max-height:32vh;overflow:auto;margin:0 0 8px;padding:8px;background:#0008;border-radius:8px;font:11px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word}
+.diag .row{display:flex;gap:8px;justify-content:flex-end}
+.diag button{min-height:40px;padding:0 14px;border-radius:8px;border:1px solid #ffffff33;background:#ffffff14;font:600 14px var(--sans);color:inherit}

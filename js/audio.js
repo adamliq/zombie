@@ -39,7 +39,7 @@ const Sound = {
   },
   // an audio fault must never stop the game: a few are tolerated, then sound turns itself off
   fail(e) {
-    if (++this.fails <= 3) console.warn('audio:', e && e.message || e);
+    if (++this.fails <= 3) { console.warn('audio:', e && e.message || e); if (window.Diag) Diag.report(e, 'audio'); }
     if (this.fails >= 8 && !this.off) {
       this.off = true; console.warn('audio: too many faults, sound is now off');
       try { if (this.ctx) this.ctx.close(); } catch (_) {}

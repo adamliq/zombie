@@ -15,7 +15,8 @@ const App = {
     let last = performance.now();
     const loop = now => {
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
-      try { this.frame(dt); } catch (err) { console.error(err); }
+      try { this.frame(dt); } catch (err) { Diag.report(err, 'frame'); }
+      if (now - (this.beatT || 0) > 3000) { this.beatT = now; try { Diag.beat(this.summary()); } catch (_) {} }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -30,8 +31,23 @@ const App = {
     store.set('settings', s);
   },
 
+  // what the game is doing, for the crash reporter
+  summary() {
+    const g = this.game, c = Sound.ctx, m = performance.memory;
+    return {
+      state: this.state, paused: this.paused, speed: this.speed, size: g && g.N, day: g && g.day, phase: g && g.phase, t: g && Math.round(g.time),
+      units: g && g.units.length, dead: g && g.units.filter(u => u.z).length, blds: g && g.blds.length,
+      audio: c ? c.state : Sound.off ? 'off (faults)' : 'none', voices: Sound.voices, music: Sound.musVoices, faults: Sound.fails,
+      maps: this.mapsMade || 0, touch: !!(this.ui && this.ui.touchMode), heapMB: m ? Math.round(m.usedJSHeapSize / 1e6) : undefined,
+      at: new Date().toISOString(),
+    };
+  },
   // ── games ───────────────────────────────────────────────
   newGame(cfg) {
+    // free the old map's canvases now: WebKit holds canvas memory until a garbage collection and
+    // counts it against a per-page cap, so a few new maps in a row could exhaust it on iPhone
+    if (this.renderer) this.renderer.dispose();
+    this.mapsMade = (this.mapsMade || 0) + 1;
     this.game = new Game(cfg);
     this.renderer = new Renderer(document.getElementById('view'), this.game);
     this.renderer.settings.shake = this.settings.shake;

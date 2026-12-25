@@ -18,6 +18,10 @@ class Renderer {
     this.bake();
   }
   setGame(game) { this.g = game; } // after a retry: same map, fresh state
+  dispose() {
+    for (const k of ['terrainCv', 'nightCv', 'fogTex', 'litTex']) { const c = this[k]; if (c) { c.width = 0; c.height = 0; this[k] = null; } }
+    this.fogImg = null; this.litImg = null; this.disposed = true;
+  }
   w2b(x, y) { return { x: (x - y) * TW / 2 + this.OX, y: (x + y) * TH / 2 + PAD }; }
   b2w(bx, by) { const u = (bx - this.OX) / (TW / 2), v = (by - PAD) / (TH / 2); return { x: (u + v) / 2, y: (v - u) / 2 }; }
   s2b(sx, sy) { const c = this.cam; return { x: (sx - this.cv.clientWidth / 2) / c.z + c.x, y: (sy - this.cv.clientHeight / 2) / c.z + c.y }; }
@@ -37,6 +41,7 @@ class Renderer {
 
   // ── frame ──────────────────────────────────────────────────
   frame(dt, ui) {
+    if (this.disposed) return;
     const g = this.g, ctx = this.ctx, cv = this.cv, dpr = Math.min(document.body.classList.contains('touch') ? 1.5 : 2, window.devicePixelRatio || 1);
     this.t += dt;
     const W = cv.clientWidth, H = cv.clientHeight;
@@ -409,6 +414,7 @@ class Renderer {
 
   // ── minimap ─────────────────────────────────────────────────
   drawMinimap(mc, w, h) {
+    if (this.disposed) return;
     const g = this.g, s = this.miniScale * (w / this.miniBase.width);
     mc.setTransform(1, 0, 0, 1, 0, 0);
     mc.clearRect(0, 0, w, h);
