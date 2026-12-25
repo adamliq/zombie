@@ -93,8 +93,7 @@ const App = {
         if (n >= 10) this.acc = 0;
       }
       if (g.dawnFlag) this.takeSnap();
-      this.playSounds(g);
-      Sound.night = g.dark; Sound.tick();
+      try { this.playSounds(g); Sound.night = g.dark; Sound.tick(); } catch (e) { g.snd.length = 0; Sound.fail(e); }
       this.ui.update(dt);
       this.renderer.frame(dt, this.ui);
       if (g.over) {
@@ -110,7 +109,7 @@ const App = {
         if (g.over || this.attractT > 150) this.startAttract();
       }
       this.renderer.frame(dt, null);
-      Sound.tick();
+      try { Sound.tick(); } catch (e) { Sound.fail(e); }
     }
   },
   playSounds(g) {
