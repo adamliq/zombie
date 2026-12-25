@@ -71,6 +71,15 @@ class Renderer {
       ctx.fillRect(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1), Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0));
       ctx.strokeRect(Math.min(b.x0, b.x1) + 0.5, Math.min(b.y0, b.y1) + 0.5, Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0));
     }
+    if (ui && ui.steer && ui.selUnits.length) { // a fighter group being dragged toward a spot
+      const us = ui.selUnits; let cx = 0, cy = 0; for (const u of us) { cx += u.x; cy += u.y; }
+      const a0 = this.w2s(cx / us.length, cy / us.length), b = ui.steer, col = b.mode === 'amove' ? '#ff8a6a' : '#8ff0ff';
+      const ang = Math.atan2(b.y - a0.y, b.x - a0.x);
+      ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 3; ctx.setLineDash([9, 7]); ctx.lineDashOffset = -this.t * 40;
+      ctx.beginPath(); ctx.moveTo(a0.x, a0.y); ctx.lineTo(b.x - Math.cos(ang) * 14, b.y - Math.sin(ang) * 14); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - Math.cos(ang - 0.45) * 18, b.y - Math.sin(ang - 0.45) * 18); ctx.lineTo(b.x - Math.cos(ang + 0.45) * 18, b.y - Math.sin(ang + 0.45) * 18); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.ellipse(b.x, b.y, 26, 13, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
   }
   drawWater(ctx) {
     const N = this.N, vb = this.vb, t = this.t;

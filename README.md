@@ -50,9 +50,14 @@ The game works on touchscreens. On a phone held sideways the commands sit down t
 | Tap | Select a fighter or building. With fighters selected, tapping the ground sends them there and tapping the dead attacks |
 | Drag / pinch | Look around / zoom |
 | Hold, then drag | Box-select fighters |
+| Touch a selected fighter and drag | Send the group to where you let go (let go on a zombie to attack it) |
+| **All** / squad buttons on the map's edge | Tap to select, tap twice to look at them, hold to save the selected fighters as that squad |
+| Two-finger tap | Deselect |
 | Double-tap or hold a fighter | Select all of that kind on screen |
 | Building | Pick it, drag its ghost into place (drag again for a wall line), then tap **✓ Place** |
 | Research, upgrades, demolish | Tap once to see the cost, tap again to confirm |
+
+On a touchscreen, taps and drags send fighters with an attack-move, so they stop to fight whatever they meet. The **Fight on / Just go** button on the fighters' card switches to a plain move, for pulling back.
 
 The ⛶ button in the top bar goes full screen where the browser allows it.
 

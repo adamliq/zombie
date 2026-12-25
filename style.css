@@ -343,3 +343,14 @@ body.touch #b-full.can{display:inline-block}
 @media (max-width:700px) and (orientation:portrait), (max-height:520px) and (orientation:landscape){
   #b-menu{font-size:0;padding:0 11px} #b-menu::before{content:'☰';font-size:17px}
 }
+
+/* touch squads: a column on the map's left edge */
+#squads{position:fixed;z-index:6;left:max(6px,env(safe-area-inset-left));top:calc(54px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px}
+#squads[hidden]{display:none}
+#squads button{position:relative;width:46px;height:44px;border-radius:10px;border:1px solid #ffffff2a;background:#141a1ee6;font:700 15px var(--sans);color:var(--ink);box-shadow:0 3px 10px #0008;touch-action:none}
+#squads button.empty{color:var(--faint);background:#141a1eaa;border-style:dashed}
+#squads button.on{border-color:#8ff0ff;box-shadow:0 0 0 2px #8ff0ff66 inset,0 3px 10px #0008}
+#squads button i{position:absolute;right:-5px;top:-5px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#2d6f7a;color:#fff;font:700 11px/18px var(--sans);font-style:normal}
+body.touch #hint{left:calc(60px + env(safe-area-inset-left))}
+@media (max-width:700px) and (orientation:portrait){ #squads{top:84px} }
+@media (max-height:520px) and (orientation:landscape){ #squads{top:44px} #squads button{height:40px} }

@@ -2,7 +2,7 @@
 // ── app shell: screens, loop, dawn snapshots ──────────────────
 const App = {
   state: 'menu', game: null, renderer: null, speed: 1, paused: false, acc: 0,
-  settings: Object.assign({ music: 0.4, sfx: 0.7, edgePan: true, shake: true, ui: 1 }, store.get('settings', {})),
+  settings: Object.assign({ music: 0.4, sfx: 0.7, edgePan: true, shake: true, ui: 1, tapOrder: 'amove' }, store.get('settings', {})),
   best: store.get('best', {}),
   lastCfg: null, snap: null,
 
@@ -226,6 +226,8 @@ const App = {
       <h3>On a touchscreen</h3>
       <ul><li><b>Tap</b> a fighter or building to select it. With fighters selected, tap the ground to send them there, or tap the dead to attack.</li>
       <li><b>Drag</b> one finger to look around; <b>pinch</b> to zoom. Tap the minimap to jump.</li>
+      <li>Touch a <b>selected fighter and drag</b> to where the group should go; let go on a zombie to attack it. Taps and drags <b>attack-move</b>, so fighters stop to fight on the way. <b>Fight on / Just go</b> on the fighters' card switches that; use Just go to pull back.</li>
+      <li>The <b>All</b> and <b>squad</b> buttons on the map's edge select squads: <b>hold</b> one to save the fighters you have selected, tap it to select them, tap twice to look at them. <b>Tap with two fingers</b> to deselect.</li>
       <li><b>Hold, then drag</b> to box-select fighters. <b>Double-tap</b> (or hold) a fighter to select all of that kind on screen.</li>
       <li>To build, pick a building, <b>drag</b> its ghost into place (drag again for a wall line), then tap <b>✓ Place</b>.</li>
       <li>Research, upgrades and demolishing take a <b>second tap</b> to confirm; the first shows the cost.</li></ul>

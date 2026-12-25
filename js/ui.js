@@ -1,6 +1,7 @@
 'use strict';
 // ── in-game interface: input, selection, build tablet, panels ──
 const ICONS = {
+  walk: '<path d="M4 11h11.2l-4.6-4.6L12 5l7 7-7 7-1.4-1.4 4.6-4.6H4z"/>',
   amove: '<path d="M3 21l7-7-1.5-1.5L10 11l1.5 1.5L18 6V3h3v3l-6.5 6.5L16 14l-1.5 1.5L13 14l-7 7z"/>',
   stop: '<rect x="5" y="5" width="14" height="14" rx="2"/>',
   hold: '<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/>',
@@ -52,6 +53,7 @@ class UI {
     const cv = this.cv;
     cv.addEventListener('contextmenu', e => e.preventDefault());
     cv.addEventListener('pointerdown', e => this.onDown(e));
+    cv.addEventListener('pointercancel', e => { if (e.pointerType !== 'touch') return; this.touches.delete(e.pointerId); clearTimeout(this.lpT); this.tdown = null; this.box = null; this.steer = null; this.pinch = null; this.pinch0 = null; });
     window.addEventListener('pointermove', e => this.onMove(e));
     window.addEventListener('pointerup', e => this.onUp(e));
     cv.addEventListener('wheel', e => { if (!this.playing) return; e.preventDefault(); this.zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.12 : 1 / 1.12); }, { passive: false });
@@ -99,6 +101,29 @@ class UI {
       this.armedBtn = null; this.el('tip').hidden = true;
       this.act(act, b.dataset.arg);
     });
+    const sq = this.el('squads');
+    sq.addEventListener('pointerdown', e => {
+      const b = e.target.closest('button[data-sq]'); if (!b) return;
+      e.preventDefault(); Sound.init();
+      const k = b.dataset.sq; clearTimeout(this.sqT); this.sqHeld = false;
+      if (k !== 'all') this.sqT = setTimeout(() => { // hold to save the selection as this squad
+        this.sqHeld = true; const ids = this.selUnits.map(u => u.id);
+        if (ids.length) { this.groups[k] = ids; this.toast(`Squad ${k}: ${ids.length} fighter${ids.length > 1 ? 's' : ''}`, ''); }
+        else { delete this.groups[k]; this.toast(`Squad ${k} cleared`, ''); }
+        if (navigator.vibrate) navigator.vibrate(20); this.sqSig = '';
+      }, 500);
+    });
+    sq.addEventListener('pointerup', e => {
+      const b = e.target.closest('button[data-sq]'); clearTimeout(this.sqT); if (!b || this.sqHeld) return;
+      const k = b.dataset.sq, now = performance.now();
+      const ids = k === 'all' ? this.g.units.filter(u => !u.z).map(u => u.id) : (this.groups[k] || []).filter(id => this.g.ents.has(id));
+      if (!ids.length) { this.toast(k === 'all' ? 'No fighters' : `Select fighters, then hold ${k} to make a squad`, ''); return; }
+      if (this.lastGroup === k && now - this.lastGroupT < 400) { // second tap: look at them
+        let x = 0, y = 0; for (const id of ids) { const u = this.g.ents.get(id); x += u.x; y += u.y; } this.r.centerOn(x / ids.length, y / ids.length);
+      }
+      this.lastGroup = k; this.lastGroupT = now; this.cancelTarget(); this.select(ids);
+    });
+    sq.addEventListener('pointercancel', () => clearTimeout(this.sqT));
     this.el('pb-go').onclick = () => { if (this.placing && BUILDINGS[this.placing]) { this.targetUp(); this.pbSig = ''; } };
     this.el('pb-x').onclick = () => { this.cancelTarget(); this.pbSig = ''; };
     const full = this.el('b-full');
@@ -134,7 +159,7 @@ class UI {
     if (e.pointerType === 'touch') {
       this.setTouch(true);
       this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (this.touches.size >= 2) { this.box = null; clearTimeout(this.lpT); this.tdown = null; this.pinch = this.pinchState(); return; }
+      if (this.touches.size >= 2) { this.box = null; this.steer = null; clearTimeout(this.lpT); this.tdown = null; this.pinch = this.pinchState(); this.pinch0 = this.touches.size === 2 ? { ...this.pinch, t: performance.now(), z: this.r.cam.z } : null; return; }
       this.tdown = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
       // placing a building: the finger drags the ghost (or the wall line); nothing is built until Place is tapped
       if (this.placing && BUILDINGS[this.placing]) {
@@ -143,6 +168,9 @@ class UI {
         if (d.wall || d.trap) this.targetDown(e); else { this.drag = null; this.updateGhost(); }
         return;
       }
+      // a finger that lands on a selected fighter steers the group: drag out to where they should go
+      const hit = this.pick(e.clientX, e.clientY);
+      if (hit && hit.cls === 'unit' && !hit.z && this.r.selected.has(hit.id) && this.selUnits.length) { this.tdown.steer = true; return; }
       // hold still to start a selection box
       this.lpT = setTimeout(() => {
         const td = this.tdown; if (!td || td.moved || this.placing) return;
@@ -180,6 +208,7 @@ class UI {
       if (td) {
         if (Math.hypot(e.clientX - td.x, e.clientY - td.y) > 10) td.moved = true;
         if (td.place) { this.mouseS = { x: e.clientX, y: e.clientY }; this.mouseW = this.r.s2w(e.clientX, e.clientY); this.updateGhost(); }
+        else if (td.steer) { this.steer = td.moved ? { x: e.clientX, y: e.clientY, mode: this.tapOrder() } : null; }
         else if (td.long && this.box) { this.box.x1 = e.clientX; this.box.y1 = e.clientY; }
         else if (td.moved) { this.r.cam.x -= (e.clientX - prev.x) / this.r.cam.z; this.r.cam.y -= (e.clientY - prev.y) / this.r.cam.z; this.r.clampCam(); }
       }
@@ -193,9 +222,19 @@ class UI {
     if (!this.playing) return;
     if (e.pointerType === 'touch') {
       this.touches.delete(e.pointerId); clearTimeout(this.lpT);
-      if (this.touches.size < 2) this.pinch = null;
+      if (this.touches.size < 2) {
+        const p0 = this.pinch0, p1 = this.pinch; this.pinch = null; this.pinch0 = null;
+        // two fingers tapped together and lifted: deselect
+        if (p0 && p1 && performance.now() - p0.t < 300 && Math.abs(this.r.cam.z - p0.z) < 0.03 && Math.hypot(p1.cx - p0.cx, p1.cy - p0.cy) < 14) { this.cancelTarget(); this.select([]); }
+      }
       const td = this.tdown; this.tdown = null;
       if (!td) return;
+      if (td.steer) {
+        const st = this.steer; this.steer = null;
+        if (st && td.moved) { const w = this.r.s2w(e.clientX, e.clientY), t = this.pick(e.clientX, e.clientY); this.armed = st.mode === 'amove' ? 'amove' : null; this.commandAt(w.x, w.y, t && t.side === 1 ? t : null); }
+        else if (!td.moved && performance.now() - td.t < 700) this.tapAt(e.clientX, e.clientY);
+        return;
+      }
       if (td.place) return; // the ghost stays where the finger left it, waiting for Place
       if (td.long) {
         const b = this.box; this.box = null;
@@ -231,13 +270,14 @@ class UI {
     if (this.placing) { this.targetDown({ clientX: sx, clientY: sy }); this.cmdSig = ''; return; }
     const last = this.lastTap; this.lastTap = { t: now, id: t && t.id, x: sx, y: sy };
     if (t && t.cls === 'unit' && !t.z && last && last.id === t.id && now - last.t < 380) { this.selectKindOnScreen(t); return; }
-    if (this.selUnits.length && (!t || t.side === 1)) { this.commandAt(w.x, w.y, t); return; }
+    if (this.selUnits.length && (!t || t.side === 1)) { this.armed = this.tapOrder() === 'amove' ? 'amove' : null; this.commandAt(w.x, w.y, t); return; }
     this.clickSelect(sx, sy, false);
   }
+  tapOrder() { return this.app.settings.tapOrder || 'amove'; }
   setTouch(on) {
     if (this.touchMode === on) return;
     this.touchMode = on; document.body.classList.toggle('touch', on);
-    this.cmdSig = '';
+    this.cmdSig = ''; this.sqSig = '';
     if (on) this.mouseS = null;
   }
   pick(sx, sy) {
@@ -247,7 +287,11 @@ class UI {
       if (!g.visible(u)) continue;
       const s = r.w2s(u.x, u.y), big = defOf(u).big || 1, lift = u.flier ? 28 * z : 0;
       const dx = sx - s.x, dy = sy - (s.y - lift);
-      if (Math.abs(dx) < 12 * big * z && dy < 8 * z && dy > -38 * big * z) { const d = u.x + u.y + (u.z ? 0 : 0.01); if (d > bd) { bd = d; best = u; } }
+      if (this.touchMode) {
+        // fingers are blunt: a wider target, and the sprite nearest the fingertip wins
+        const hw = Math.max(20, 14 * big * z), top = Math.max(46, 42 * big * z);
+        if (Math.abs(dx) < hw && dy < Math.max(16, 10 * z) && dy > -top) { const d = -Math.hypot(dx, dy + 16 * big * z) + (u.z ? 0 : 6); if (d > bd) { bd = d; best = u; } }
+      } else if (Math.abs(dx) < 12 * big * z && dy < 8 * z && dy > -38 * big * z) { const d = u.x + u.y + (u.z ? 0 : 0.01); if (d > bd) { bd = d; best = u; } }
     }
     if (best) return best;
     const w = r.s2w(sx, sy), tx = Math.floor(w.x), ty = Math.floor(w.y);
@@ -294,6 +338,7 @@ class UI {
     else { g.orderGroup(us.map(u => u.id), this.armed === 'amove' ? 'amove' : 'move', x, y); this.r.ping(x, y, this.armed === 'amove' ? '#ff8a6a' : '#8ff0ff'); }
     this.armed = null;
     Sound.play('order');
+    if (this.touchMode && navigator.vibrate) navigator.vibrate(8);
   }
   // placing a building / aiming the flare / attack-move target
   targetDown(e) {
@@ -360,6 +405,7 @@ class UI {
       case 'flare': if (g.flareCd > 0) this.err('The flare gun is reloading'); else if (!g.canAfford(FLARE.cost)) this.err('Not enough coin'); else { this.placing = 'flare'; this.cv.classList.add('target'); } break;
       case 'demolish': { const b = this.selBld; if (b) { g.demolish(b); this.select([]); } break; }
       case 'idle': this.nextIdle(); break;
+      case 'tapmode': this.app.settings.tapOrder = this.tapOrder() === 'amove' ? 'move' : 'amove'; this.app.applySettings(); this.toast(this.tapOrder() === 'amove' ? 'Taps now attack-move' : 'Taps now just move', ''); break;
       case 'deselect': this.cancelTarget(); this.select([]); this.mode = 'ctx'; break;
       case 'allf': this.select(g.units.filter(u => !u.z).map(u => u.id)); break;
       case 'upgrade': { const b = this.selBld; if (b) { const e = g.upgrade(b); if (e) this.err(e); this.cmdSig = ''; this.selSig = ''; } break; }
@@ -418,12 +464,30 @@ class UI {
     const go = this.el('pb-go'); go.hidden = !d; go.disabled = !ok;
     pb.hidden = false;
   }
+  updateSquads() {
+    const el = this.el('squads');
+    if (!this.touchMode) { if (!el.hidden) el.hidden = true; return; }
+    const g = this.g, sel = this.r.selected;
+    const all = g.units.filter(u => !u.z);
+    const parts = [['all', 'All', all.length, all.length && all.every(u => sel.has(u.id))]];
+    let spare = false; // squads in use, then one empty slot to save into
+    for (const k of ['1', '2', '3', '4']) {
+      const ids = (this.groups[k] || []).filter(id => g.ents.has(id));
+      if (!ids.length) { if (spare) continue; spare = true; }
+      parts.push([k, k, ids.length, ids.length > 0 && ids.length === sel.size && ids.every(id => sel.has(id))]);
+    }
+    const sig = JSON.stringify(parts);
+    if (sig === this.sqSig) return; this.sqSig = sig;
+    el.innerHTML = parts.map(([k, l, n, on]) => `<button data-sq="${k}" class="${on ? 'on' : ''}${n ? '' : ' empty'}" aria-label="${k === 'all' ? 'All fighters' : 'Squad ' + k}">${l}${n ? `<i>${n}</i>` : ''}</button>`).join('');
+    el.hidden = false;
+  }
   // ── per-frame update ──────────────────────────────────
   update(dt) {
     const g = this.g; if (!g) return;
     this.mouseW = this.mouseS ? this.r.s2w(this.mouseS.x, this.mouseS.y) : null;
     if (this.placing && BUILDINGS[this.placing]) this.updateGhost();
     this.updatePlacebar();
+    this.updateSquads();
     if (this.mouseS && !this.box) { const p = this.pick(this.mouseS.x, this.mouseS.y); this.hoverId = p ? p.id : null; }
     // camera: keys and screen edges
     const sp = 900 * dt / this.r.cam.z;
@@ -593,7 +657,11 @@ class UI {
       if (us.length || b) h.push(this.btn({ act: 'back', key: 'B', icon: 'back', tip: '<h4>Back <kbd>B</kbd></h4>' }));
       else h.push(this.btn({ act: 'allf', icon: 'group', tip: '<h4>All fighters <kbd>Tab</kbd></h4><p>Select every fighter you have.</p>' }));
     } else if (us.length) {
-      h.push(this.btn({ act: 'amove', key: 'A', icon: 'amove', tip: '<h4>Attack-move <kbd>A</kbd></h4><p>Walk there, fighting anything met on the way.</p>' }));
+      if (this.touchMode) {
+        const am = this.tapOrder() === 'amove';
+        h.push(this.btn({ act: 'tapmode', icon: am ? 'amove' : 'walk', label: am ? 'Fight on' : 'Just go', on: am,
+          tip: `<h4>${am ? 'Taps attack-move' : 'Taps just move'}</h4><p>${am ? 'Fighters you send fight anything they meet on the way.' : 'Fighters you send ignore the dead until they arrive. Use it to pull back.'} Tap to switch.</p>` }));
+      } else h.push(this.btn({ act: 'amove', key: 'A', icon: 'amove', tip: '<h4>Attack-move <kbd>A</kbd></h4><p>Walk there, fighting anything met on the way.</p>' }));
       h.push(this.btn({ act: 'stop', key: 'S', icon: 'stop', tip: '<h4>Stop <kbd>S</kbd></h4><p>Stand guard here.</p>' }));
       h.push(this.btn({ act: 'hold', key: 'H', icon: 'hold', tip: '<h4>Hold position <kbd>H</kbd></h4><p>Never move; only fight what comes in range. Good on a wall line.</p>' }));
       h.push(this.btn({ act: 'idle', key: '.', icon: 'select', tip: '<h4>Next idle fighter <kbd>.</kbd></h4>' }));
