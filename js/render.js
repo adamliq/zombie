@@ -385,7 +385,7 @@ class Renderer {
     if (ui.placing === 'flare') {
       const p = this.w2b(w.x, w.y);
       ctx.fillStyle = 'rgba(255,90,60,0.08)'; ctx.strokeStyle = 'rgba(255,120,90,0.8)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
-      ctx.beginPath(); ctx.ellipse(p.x, p.y, FLARE.radius * TW / 2 * 1.414, FLARE.radius * TH / 2 * 1.414, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, this.g.flareStat('radius') * TW / 2 * 1.414, this.g.flareStat('radius') * TH / 2 * 1.414, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
       return;
     }
     if (ui.placing === 'amove' || ui.placing === 'rally') {

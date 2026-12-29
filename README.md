@@ -14,8 +14,21 @@ It reuses the RTS view from **Kilnblood** (`adamliq/remake`). That covers the 2:
 - **Infection.** Zombies clawing at a Shack build up an infection meter on it. At 100% the residents turn. Defend houses or keep them inside the walls.
 - **Noise.** Sawmills, quarries, mines and gunfire make noise that wakes dormant packs in the fog. A Flare (V) makes a loud noise somewhere else on purpose, pulling the dead away.
 - **Nests** breed wanderers until you burn them out. **Crates** in the wilds hold supplies.
-- **Upgrades.** Select any building and press `U` to raise it a tier (most have two upgrades). It keeps working while it upgrades, and the look changes: shutters and stone footings on shacks, a second archer and fire arrows on towers, turrets and braziers on the Hall. Upgrading a wall upgrades the whole connected line, paid per segment. Third tiers need a Fortified Hall.
-- **Arms and armour.** A Barracks sells two weapon and two armour upgrades for each fighter type. The second level of each needs a Drill Yard (an upgraded Barracks).
+- **Upgrades.** Select any building and press `U` to raise it a tier. It keeps working while it upgrades, and the look changes: shutters, stone and then a chimney on shacks; a second archer, fire arrows and then a stone Lantern Tower with a searchlight; a windmill on the top farm; spikes on Bastion walls; a portcullis on the gate. Upgrading a wall upgrades the whole connected line, paid per segment. A building's second upgrade needs a Fortified Hall and its third needs a Lantern Keep. Third upgrades: Stone House, Windmill Farm, Bastion, Lantern Tower, Siege Engine.
+- **Arms and armour.** A Barracks sells three weapon and three armour upgrades for each fighter type. Level 2 needs a Drill Yard and level 3 a War College.
+- **Research.** Select the Hall and press `R` to open its research page. Eighteen items in all; what you have learned drops off the page. Some need a better Hall:
+
+  | Research | Needs | Does |
+  |---|---|---|
+  | Field Surgeons | | Fighters heal 3× as fast in lamplight, at night too |
+  | Lime Mortar | | Buildings mend twice as fast, and at night once left alone |
+  | Phosphor Flares | | Flares recharge twice as fast, burn longer, pull from further |
+  | Bounty Rolls | | 1 coin per kill, 10 for the big ones |
+  | Tar Pots | Fortified Hall | Walls and gates burn whatever strikes them |
+  | Alarm Bells | Fortified Hall | 30 seconds more warning, and the horde's size |
+  | Hardtack Rations | Fortified Hall | Fighters eat half as much |
+  | Lens Grinders | Lantern Keep | +1 range for towers, Bolt Throwers and the Hall; +1 light for every lamp |
+  | Officers' Mess | Lantern Keep | Kills count double toward ranks |
 - **Ranks.** Fighters become Veterans after 5 kills and Elites after 15, with more health and damage and gold chevrons over their heads. A War College trains recruits as Veterans.
 - If a night goes wrong, the pause menu offers **Back to the dawn of day N**.
 
@@ -36,6 +49,7 @@ It reuses the RTS view from **Kilnblood** (`adamliq/remake`). That covers the 2:
 | `.` | Next idle fighter |
 | `Home` | Centre on the Hall |
 | `U` | Upgrade the selected building |
+| `R` (Hall selected) | Open the research page |
 | `Del` | Demolish the selected building |
 | Space / `P` | Pause (orders still work while paused) |
 | `Esc` | Cancel / deselect / pause menu |

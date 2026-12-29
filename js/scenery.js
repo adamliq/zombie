@@ -397,6 +397,10 @@
           for (const face of [leftFace, rightFace]) { const a = face(x, yy, 42, 21, 0, 0), b2 = face(x, yy, 42, 21, 1, 0), c2 = face(x, yy, 42, 21, 1, 6), d = face(x, yy, 42, 21, 0, 6); poly(ctx, [...a, ...b2, ...c2, ...d], face === leftFace ? sh(STONE, -0.3) : STONE, INK, 0.8); }
           for (const [face, f0, f1] of [[leftFace, 0.18, 0.34], [rightFace, 0.35, 0.55]]) for (let q = 1; q < 3; q++) { const a = face(x, yy, 42, 21, lerp(f0, f1, q / 3), 8), b2 = face(x, yy, 42, 21, lerp(f0, f1, q / 3), 15); line(ctx, [...a, ...b2], '#3a3434', 1.1); }
         }
+        if (lv >= 3) {
+          stack(R, ctx, x - 14, y - 34, 16);
+          const lx = x - 22, ly = y + 2; line(ctx, [lx, ly, lx, ly - 18], INK, 2.4); line(ctx, [lx, ly, lx, ly - 18], '#4a4444', 1.4); lamp(R, ctx, lx + 4, ly - 12, 0.7);
+        }
         // rain barrel
         box(ctx, x + 30, y + 4, 4, 2, 7, '#5a4030', '#7a5a3e', '#3a5a6a');
         break;
@@ -411,9 +415,27 @@
           ell(ctx, sp.x, sp.y, 7, 3, '#9a9a90'); poly(ctx, [sp.x - 8, sp.y - 26, sp.x, sp.y - 36, sp.x + 8, sp.y - 26], '#6a5a4a', INK, 0.9);
           for (let k = 1; k < 4; k++) line(ctx, [sp.x - 7, sp.y - k * 6.5, sp.x + 7, sp.y - k * 6.5], 'rgba(0,0,0,0.25)', 0.8);
         }
+        if (lv >= 3) {
+          const m = R.w2b(b.x + 0.35, b.y + 0.4), hub = { x: m.x, y: m.y - 40 };
+          poly(ctx, [m.x - 8, m.y, m.x - 5, m.y - 38, m.x + 5, m.y - 38, m.x + 8, m.y], '#c8b898', INK, 0.9);
+          line(ctx, [m.x - 6.5, m.y - 12, m.x + 6.5, m.y - 12], 'rgba(0,0,0,0.2)', 0.8);
+          poly(ctx, [m.x - 2.5, m.y, m.x - 2.5, m.y - 8, m.x + 2.5, m.y - 8, m.x + 2.5, m.y], '#5a4030', null);
+          poly(ctx, [m.x - 7, m.y - 38, m.x, m.y - 46, m.x + 7, m.y - 38], '#7a4a34', INK, 0.9);
+          const a0 = t * 0.9;
+          for (let k = 0; k < 4; k++) {
+            const a = a0 + k * Math.PI / 2, ex = hub.x + Math.cos(a) * 20, ey = hub.y + Math.sin(a) * 20, nx = -Math.sin(a) * 3.5, ny = Math.cos(a) * 3.5;
+            line(ctx, [hub.x, hub.y, ex, ey], INK, 2.4); line(ctx, [hub.x, hub.y, ex, ey], WOODD, 1.2);
+            poly(ctx, [hub.x + Math.cos(a) * 6, hub.y + Math.sin(a) * 6, ex, ey, ex + nx, ey + ny, hub.x + Math.cos(a) * 6 + nx, hub.y + Math.sin(a) * 6 + ny], '#e8e0cc', INK, 0.6);
+          }
+          ell(ctx, hub.x, hub.y, 2, 2, '#3a3030');
+        }
         break;
       }
-      case 'hunter': { crateStack(ctx, x - 34, y + 10); for (let k = 0; k < 2; k++) poly(ctx, [x + 4 + k * 6, y - 16, x + 9 + k * 6, y - 16, x + 8 + k * 6, y - 6, x + 5 + k * 6, y - 6], '#8a6a48', INK, 0.6); break; }
+      case 'hunter': {
+        crateStack(ctx, x - 34, y + 10); for (let k = 0; k < 2; k++) poly(ctx, [x + 4 + k * 6, y - 16, x + 9 + k * 6, y - 16, x + 8 + k * 6, y - 6, x + 5 + k * 6, y - 6], '#8a6a48', INK, 0.6);
+        if (lv >= 2) { box(ctx, x + 28, y + 6, 8, 4, 14, sh(STONE, -0.3), STONE, '#5a4a40'); stack(R, ctx, x + 28, y - 8, 8); for (let k = 0; k < 3; k++) poly(ctx, [x + 22 + k * 4, y - 2, x + 24.5 + k * 4, y - 2, x + 24 + k * 4, y + 4, x + 22.5 + k * 4, y + 4], '#8a3a2a', INK, 0.5); }
+        break;
+      }
       case 'sawmill': case 'quarry': case 'mine': {
         crateStack(ctx, x + 18, y + 12);
         if (lv >= 2) {
@@ -422,18 +444,37 @@
         }
         break;
       }
-      case 'lamp': brazier(R, ctx, x, y - 38, t, 0.8); break;
+      case 'lamp': {
+        if (lv >= 2) { line(ctx, [x, y - 34, x, y - 50], INK, 3.4); line(ctx, [x, y - 34, x, y - 50], '#5a5e66', 2); ell(ctx, x, y - 54, 6, 6, '#c8ccd4', INK, 0.9); ell(ctx, x, y - 54, 3.6, 3.6, dark ? '#ffe9a0' : '#f0d070', null); if (dark) { ctx.fillStyle = 'rgba(255,220,140,0.18)'; ctx.beginPath(); ctx.arc(x, y - 54, 14, 0, 7); ctx.fill(); } }
+        brazier(R, ctx, x, y - 38, t, 0.8); break;
+      }
       case 'tower': {
         const hh = 46, ax = x - 10, ay = y - hh - 6;
         ell(ctx, ax, ay - 12, 3.4, 3.6, '#c8946a'); poly(ctx, [ax - 4, ay - 9, ax + 4, ay - 9, ax + 3.5, ay, ax - 3.5, ay], COLORS.me.dark);
         line(ctx, [ax - (b.face || 1) * 6, ay - 16, ax - (b.face || 1) * 6, ay - 2], '#6a4a2a', 1.4);
         if (lv >= 2) brazier(R, ctx, x + 16, y - hh - 2, t, 0.7);
+        if (lv >= 3) {
+          box(ctx, x, y + 3, 24, 12, 12, sh(STONE, -0.35), STONE, sh(STONE, 0.15)); courses(ctx, x, y + 3, 24, 12, 12, 6, 'rgba(0,0,0,0.25)');
+          const sx = x + 2, sy = y - hh - 20;
+          box(ctx, sx, sy + 6, 4, 2, 6, '#3a3e46', '#5a5e66', '#6a6e76');
+          ell(ctx, sx, sy - 2, 5, 4, '#2a2e36', INK, 0.9); ell(ctx, sx + 2, sy - 2, 3, 3, dark ? '#fff4c0' : '#d8d0a0', null);
+          if (dark) {
+            const a = t * 0.6, L = 150, w = 0.16;
+            const g2 = ctx.createRadialGradient(sx, sy, 2, sx, sy, L); g2.addColorStop(0, 'rgba(255,240,180,0.32)'); g2.addColorStop(1, 'rgba(255,240,180,0)');
+            ctx.fillStyle = g2; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(a - w) * L, sy + Math.sin(a - w) * L * 0.5 + 40); ctx.lineTo(sx + Math.cos(a + w) * L, sy + Math.sin(a + w) * L * 0.5 + 40); ctx.closePath(); ctx.fill();
+          }
+        }
         break;
       }
       case 'ballista': {
         if (lv >= 2) {
           box(ctx, x - 30, y + 4, 9, 4.5, 7, WOODD, WOOD, WOODL);
           for (let k = 0; k < 3; k++) { const by = y - 4 - k * 2.4; line(ctx, [x - 40, by + 3, x - 20, by - 3], INK, 2.6); line(ctx, [x - 40, by + 3, x - 20, by - 3], WOODL, 1.4); poly(ctx, [x - 20, by - 4.6, x - 15, by - 4.6, x - 20, by - 1.4], '#9aa0a8', INK, 0.6); }
+        }
+        if (lv >= 3) {
+          poly(ctx, [x + 8, y + 16, x + 34, y + 3, x + 34, y - 16, x + 8, y - 3], '#5a5e66', INK, 1.1);
+          poly(ctx, [x + 8, y - 3, x + 34, y - 16, x + 30, y - 19, x + 4, y - 6], '#7a7e86', INK, 0.9);
+          for (const [u, v] of [[0.15, 0.2], [0.85, 0.2], [0.15, 0.8], [0.85, 0.8], [0.5, 0.5]]) ell(ctx, x + 8 + u * 26, y + 16 - u * 13 - v * 19, 1.1, 1.1, '#a8acb4', null);
         }
         break;
       }
@@ -586,12 +627,18 @@
         } else {
           poly(ctx, [pa.x, pa.y - 2, pa.x - 6, pa.y + 4, pa.x - 6, pa.y - 18, pa.x, pa.y - 24], WOOD, INK, 1);
         }
+        if ((b.lv || 0) >= 2) { // the iron grate: down when shut, drawn up under the lintel when open
+          const bot = open ? 22 : 2;
+          for (let k = 1; k < 6; k++) { const f = k / 6; line(ctx, [lerp(pa.x, pb.x, f), lerp(pa.y, pb.y, f) - bot, lerp(pa.x, pb.x, f), lerp(pa.y, pb.y, f) - 29], '#3a3e46', 1.8); }
+          for (const z of open ? [26] : [10, 20]) line(ctx, [pa.x, pa.y - z, pb.x, pb.y - z], '#3a3e46', 1.8);
+        }
         post(pb);
         line(ctx, [pa.x, pa.y - 30, pb.x, pb.y - 30], WOODD, 3);
         break;
       }
       case 'spikes': {
         this.diamond(ctx, b.x + 0.12, b.y + 0.12, 0.76, 0.76); ctx.fillStyle = '#2a1e16'; ctx.fill();
+        if ((b.lv || 0) >= 2) for (let k = 0; k < 4; k++) { const p = this.w2b(b.x + 0.37 + (k % 2) * 0.25, b.y + 0.37 + (k >> 1) * 0.25); line(ctx, [p.x - 3, p.y - 1.5, p.x + 3, p.y + 1.5], '#3a3e46', 1.6); line(ctx, [p.x - 3, p.y + 1.5, p.x + 3, p.y - 1.5], '#3a3e46', 1.6); line(ctx, [p.x, p.y, p.x, p.y - 4], '#8a8e94', 1.2); }
         for (let k = 0; k < 9; k++) { const u = 0.25 + (k % 3) * 0.25, v = 0.25 + Math.floor(k / 3) * 0.25, p = this.w2b(b.x + u, b.y + v); poly(ctx, [p.x - 2, p.y, p.x + 2, p.y, p.x + 0.5, p.y - (b.lv ? 11 : 9)], b.lv ? (k % 2 ? '#6a6e74' : '#8a8e94') : k % 2 ? '#a08a70' : '#c8b090', INK, 0.6); if (b.lv) line(ctx, [p.x - 1.6, p.y - 5, p.x + 1.8, p.y - 6], '#5a2a22', 0.9); }
         break;
       }
@@ -676,6 +723,7 @@
         poly(ctx, [c1, d1 - h, c2, d2 - h, a2, b2 - h, a1, b1 - h], sh(STONE, 0.18));
         line(ctx, [a1, b1 - h * 0.5, a2, b2 - h * 0.5], 'rgba(0,0,0,0.25)', 0.8);
         if (lv >= 2) line(ctx, [c1, d1 - h, c2, d2 - h], '#6a6e76', 2.2);
+        if (lv >= 3) { line(ctx, [a1, b1 - h * 0.78, a2, b2 - h * 0.78], '#3a3e46', 2); for (let k = 1; k <= 2; k++) { const f = k / 3, px = lerp(c1, c2, f), py = lerp(d1, d2, f) - h; poly(ctx, [px - 1.6, py, px + 1.6, py, px, py - 6], '#8a8e94', INK, 0.6); } }
       } else {
         for (let k = 1; k <= 3; k++) {
           const f = k / 3 * 0.95, px = lerp(x, e.x, f), py = lerp(y, e.y, f), hh = 22 + ((b.x * 7 + b.y * 3 + k) % 3) * 2;
@@ -691,6 +739,7 @@
       if (lv >= 1) box(ctx, x, y + 2, 13, 6.5, 12, sh(STONE, -0.45), sh(STONE, -0.1), sh(STONE, 0.1));
       box(ctx, x, y, 10, 5, 30, sh(STONE, -0.35), STONE, sh(STONE, 0.22)); courses(ctx, x, y, 10, 5, 30, 7.5, 'rgba(0,0,0,0.28)');
       if (lv >= 2) for (const [dx, dy] of [[-6, 0], [6, 0], [0, 3]]) box(ctx, x + dx, y - 30 + dy, 2.6, 1.3, 5, sh(STONE, -0.35), STONE, '#7a7e86');
+      if (lv >= 3) { line(ctx, [x - 10, y - 21, x, y - 16, x + 10, y - 21], '#3a3e46', 2.2); for (const [dx, dy] of [[-6, 0], [6, 0], [0, 3]]) poly(ctx, [x + dx - 1.4, y - 35 + dy, x + dx + 1.4, y - 35 + dy, x + dx, y - 42 + dy], '#8a8e94', INK, 0.6); }
     }
     else { box(ctx, x, y, 4, 2, 26, WOODD, WOOD, null); poly(ctx, [x - 4, y - 26, x, y - 34, x + 4, y - 26, x, y - 24], lv >= 2 ? '#9aa0a8' : WOODL); if (lv >= 2) line(ctx, [x - 4, y - 19, x + 4, y - 19], '#6a6e76', 2); }
     for (const r of runs) if (r.d > 0) run(r.dx, r.dy);

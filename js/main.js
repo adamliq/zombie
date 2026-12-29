@@ -229,7 +229,8 @@ const App = {
       <li><b>Food</b> is a supply: Farms and hunters make it, Shacks and fighters use it. You can't build a Shack or train a fighter without spare food.</li>
       <li><b>Sawmills, Quarries and Mines</b> produce from the woods, crags and ore seams around them. Their ring shows the reach while you place them.</li>
       <li>Buildings mend themselves during the day. Fighters heal inside the lamplight.</li>
-      <li><b>Upgrades.</b> Select any building and press <kbd>U</kbd> to raise it a tier. It keeps working while it upgrades. Upgrading a wall does the whole connected line. Third tiers need a Fortified Hall.</li>
+      <li><b>Upgrades.</b> Select any building and press <kbd>U</kbd> to raise it a tier. It keeps working while it upgrades. Upgrading a wall does the whole connected line. A second upgrade needs a Fortified Hall; a third needs a Lantern Keep.</li>
+      <li><b>Research.</b> Select the Hall and press <kbd>R</kbd>. Later research needs a Fortified Hall or a Lantern Keep. A Barracks sells three levels of arms and armour for each fighter; the third needs a War College.</li>
       <li><b>Arms and armour</b> for each kind of fighter are bought at a Barracks. The second level needs a Drill Yard (an upgraded Barracks).</li>
       <li>Fighters earn <b>ranks</b> from kills: Veteran at 5, Elite at 15, each stronger and tougher. A War College trains recruits as Veterans.</li></ul>
       <h3>The dead</h3>

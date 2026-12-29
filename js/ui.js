@@ -395,13 +395,14 @@ class UI {
     switch (a) {
       case 'build': this.startPlacing(arg); break;
       case 'palette': this.mode = this.mode === 'build' ? 'ctx' : 'build'; this.cmdSig = ''; break;
+      case 'rsmenu': this.mode = 'research'; this.cmdSig = ''; break;
       case 'back': this.mode = 'ctx'; this.cancelTarget(); this.cmdSig = ''; break;
       case 'amove': this.placing = 'amove'; this.cv.classList.add('target'); break;
       case 'stop': g.order(this.sel, 'stop'); Sound.play('order'); break;
       case 'hold': g.order(this.sel, 'hold'); Sound.play('order'); break;
       case 'train': { const e = g.train(this.selBld, arg); if (e) this.err(e); this.selSig = ''; break; }
       case 'rally': this.placing = 'rally'; this.cv.classList.add('target'); break;
-      case 'research': if (!g.doResearch(arg)) this.err(g.research[arg] ? 'Already known' : 'Not enough ' + Object.keys(RESEARCH[arg].cost).filter(k => g.res[k] < RESEARCH[arg].cost[k]).join(' and ')); this.cmdSig = ''; break;
+      case 'research': { const err = g.researchErr(arg); if (err || !g.doResearch(arg)) this.err(err || 'Can’t learn that now'); this.cmdSig = ''; break; }
       case 'flare': if (g.flareCd > 0) this.err('The flare gun is reloading'); else if (!g.canAfford(FLARE.cost)) this.err('Not enough coin'); else { this.placing = 'flare'; this.cv.classList.add('target'); } break;
       case 'demolish': { const b = this.selBld; if (b) { g.demolish(b); this.select([]); } break; }
       case 'idle': this.nextIdle(); break;
@@ -419,7 +420,7 @@ class UI {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
     this.keys.add(e.key);
     const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
-    if (k === 'Escape') { if (this.placing) this.cancelTarget(); else if (this.mode === 'build' && this.sel.length) { this.mode = 'ctx'; this.cmdSig = ''; } else if (this.sel.length) this.select([]); else this.app.openPause(); return; }
+    if (k === 'Escape') { if (this.placing) this.cancelTarget(); else if ((this.mode === 'build' || this.mode === 'research') && this.sel.length) { this.mode = 'ctx'; this.cmdSig = ''; } else if (this.sel.length) this.select([]); else this.app.openPause(); return; }
     if (k === ' ' || k === 'P') { e.preventDefault(); this.app.togglePause(); return; }
     if (/^[0-9]$/.test(k)) {
       if (e.ctrlKey || e.metaKey) { e.preventDefault(); this.groups[k] = this.selUnits.map(u => u.id); this.toast(`Group ${k} set`, ''); return; }
@@ -538,7 +539,7 @@ class UI {
     const total = g.nights;
     if (g.phase === 'night') { clock.innerHTML = g.horde && g.horde.final && g.phaseT <= 0 ? `<b>Last night</b> · ${g.units.filter(u => u.z && u.horde).length} of the horde left · dawn in ${fmtTime(60 + g.phaseT)}` : `<b>Night ${g.day}</b>/${total} · dawn in ${fmtTime(g.phaseT)}`; clock.className = 'night'; }
     else if (g.day > total) { clock.innerHTML = '<b>Dawn</b>'; clock.className = ''; }
-    else { clock.innerHTML = `Day ${g.day} · <b>night ${g.day}/${total}</b> in ${fmtTime(g.phaseT)}`; clock.className = g.phaseT < WARN_AT ? 'dusk' : ''; }
+    else { clock.innerHTML = `Day ${g.day} · <b>night ${g.day}/${total}</b> in ${fmtTime(g.phaseT)}`; clock.className = g.phaseT < g.warnAt() ? 'dusk' : ''; }
     const pz = this.el('pausedTag'); pz.hidden = !this.app.paused;
   }
   // ── portraits (drawn once per kind) ───────────────────
@@ -644,8 +645,9 @@ class UI {
     const g = this.g, box = this.el('cmds');
     const b = this.selBld, us = this.selUnits;
     const palette = this.mode === 'build' || (!us.length && !b);
-    const sig = [palette, this.placing, b ? b.id + ':' + b.built : '', this.sel.join(','), Math.floor(g.flareCd), RES.map(k => Math.floor(g.res[k] / 5)).join(), Object.keys(g.research).join(), g.econ.food - g.econ.foodUse, b ? (b.lv || 0) + (b.up ? 'u' : '') : '', g.hallLv(), g.barracksLv(), Object.values(g.uup).map(o => o.arms + '' + o.armour).join()].join('|');
+    const sig = [palette, this.mode, this.placing, b ? b.id + ':' + b.built : '', this.sel.join(','), Math.floor(g.flareCd), RES.map(k => Math.floor(g.res[k] / 5)).join(), Object.keys(g.research).join(), g.econ.food - g.econ.foodUse, b ? (b.lv || 0) + (b.up ? 'u' : '') : '', g.hallLv(), g.barracksLv(), Object.values(g.uup).map(o => o.arms + '' + o.armour).join()].join('|');
     if (sig === this.cmdSig) return; this.cmdSig = sig;
+    box.classList.remove('many');
     const h = [];
     if (palette) {
       for (const kind of BUILD_ORDER) {
@@ -653,7 +655,7 @@ class UI {
         const tip = `<h4>${d.name} <kbd>${d.key}</kbd></h4><div>${costHtml(d.cost, g)}</div><p>${d.desc}</p>${d.workers ? `<p class="dim">Needs ${d.workers} worker${d.workers > 1 ? 's' : ''}.</p>` : ''}${lock ? `<p class="bad">Research ${RESEARCH[d.needs].name} first.</p>` : ''}`;
         h.push(this.btn({ act: 'build', arg: kind, key: d.key, img: this.bldPortrait(kind), tip, lock, off: short && !lock, on: this.placing === kind, c: costShort(d.cost), label: d.name }));
       }
-      h.push(this.btn({ act: 'flare', key: 'V', icon: 'flare', tip: `<h4>Flare <kbd>V</kbd></h4><div>${costHtml(FLARE.cost, g)}</div><p>Fire a burning flare anywhere. Its light and noise pull every dead thing within ${FLARE.radius} tiles toward it for a while. Use it to lead a horde into a kill zone, or away from a weak wall.</p>`, off: g.flareCd > 0 || !g.canAfford(FLARE.cost), cd: g.flareCd > 0 ? g.flareCd / FLARE.cd * 100 : 0, c: '25c' }));
+      h.push(this.btn({ act: 'flare', key: 'V', icon: 'flare', tip: `<h4>Flare <kbd>V</kbd></h4><div>${costHtml(FLARE.cost, g)}</div><p>Fire a burning flare anywhere. Its light and noise pull every dead thing within ${g.flareStat('radius')} tiles toward it for ${Math.round(g.flareStat('dur'))} seconds. Use it to lead a horde into a kill zone, or away from a weak wall.</p>`, off: g.flareCd > 0 || !g.canAfford(FLARE.cost), cd: g.flareCd > 0 ? g.flareCd / g.flareStat('cd') * 100 : 0, c: '25c' }));
       if (us.length || b) h.push(this.btn({ act: 'back', key: 'B', icon: 'back', tip: '<h4>Back <kbd>B</kbd></h4>' }));
       else h.push(this.btn({ act: 'allf', icon: 'group', tip: '<h4>All fighters <kbd>Tab</kbd></h4><p>Select every fighter you have.</p>' }));
     } else if (us.length) {
@@ -669,13 +671,25 @@ class UI {
       h.push(this.btn({ act: 'deselect', icon: 'deselect', tip: '<h4>Deselect <kbd>Esc</kbd></h4>' }));
     } else if (b && b.side === 0) {
       if (b.kind === 'hall') {
-        for (const [i, key] of RESEARCH_ORDER.entries()) {
-          const R = RESEARCH[key], known = g.research[key];
-          const hk = 'QWERTYIOP'[i];
-          h.push(`<button class="cb rs${known ? ' known' : !g.canAfford(R.cost) ? ' off' : ''}" data-act="research" data-arg="${key}" data-key="${hk}" data-tip="${esc(`<h4>${R.name} <kbd>${hk}</kbd></h4>${known ? '<p class="good">Known</p>' : `<div>${costHtml(R.cost, g)}</div>`}<p>${R.desc}</p>`)}">${svg('research')}<span class="k">${hk}</span><span class="lbl">${R.name}</span>${known ? '<span class="c">✓</span>' : ''}</button>`);
+        if (this.mode === 'research') {
+          // what is left to learn: what can be learned now first, then what later Hall tiers open
+          const left = RESEARCH_ORDER.filter(k => !g.research[k]);
+          const open = left.filter(k => (RESEARCH[k].hall || 0) <= g.hallLv()), later = left.filter(k => (RESEARCH[k].hall || 0) > g.hallLv()).sort((a, z) => RESEARCH[a].hall - RESEARCH[z].hall);
+          [...open, ...later].forEach((key, i) => {
+            const R = RESEARCH[key], err = g.researchErr(key), hk = 'QWERTYUIOPASDFGHJKL'[i] || '';
+            const lock = err && !err.startsWith('Not enough');
+            const tip = `<h4>${R.name} <kbd>${hk}</kbd></h4><div>${costHtml(R.cost, g)}</div><p>${R.desc}</p>${lock ? `<p class="bad">${err}.</p>` : ''}`;
+            h.push(`<button class="cb rs${lock ? ' lock' : err ? ' off' : ''}" data-act="research" data-arg="${key}" data-key="${hk}" data-tip="${esc(tip)}">${svg('research')}<span class="k">${hk}</span><span class="lbl">${R.name}</span></button>`);
+          });
+          if (!left.length) h.push(`<button class="cb rs known" data-tip="${esc('<h4>Everything is known</h4>')}">${svg('research')}<span class="lbl">All learned</span></button>`);
+          h.push(this.btn({ act: 'back', key: 'B', icon: 'back', tip: '<h4>Back <kbd>B</kbd></h4>' }));
+          box.classList.add('many'); box.innerHTML = h.join(''); return;
         }
+        const left = RESEARCH_ORDER.filter(k => !g.research[k]), ready = left.filter(k => !g.researchErr(k)).length;
+        const known = RESEARCH_ORDER.filter(k => g.research[k]).map(k => RESEARCH[k].name);
+        h.push(`<button class="cb rs${left.length ? '' : ' known'}" data-act="rsmenu" data-key="R" data-tip="${esc(`<h4>Research <kbd>R</kbd></h4><p>${left.length ? `${left.length} left to learn, ${ready} you can afford now.` : 'Everything is known.'}</p>${known.length ? `<p class="dim">Known: ${known.join(', ')}.</p>` : ''}`)}">${svg('research')}<span class="k">R</span><span class="lbl">Research</span>${ready ? `<span class="q">${ready}</span>` : ''}</button>`);
         h.push(this.upBtn(b));
-        h.push(this.btn({ act: 'flare', key: 'V', icon: 'flare', tip: `<h4>Flare <kbd>V</kbd></h4><div>${costHtml(FLARE.cost, g)}</div><p>Pulls the dead within ${FLARE.radius} tiles toward where it lands.</p>`, off: g.flareCd > 0 || !g.canAfford(FLARE.cost), cd: g.flareCd > 0 ? g.flareCd / FLARE.cd * 100 : 0 }));
+        h.push(this.btn({ act: 'flare', key: 'V', icon: 'flare', tip: `<h4>Flare <kbd>V</kbd></h4><div>${costHtml(FLARE.cost, g)}</div><p>Pulls the dead within ${g.flareStat('radius')} tiles toward where it lands.</p>`, off: g.flareCd > 0 || !g.canAfford(FLARE.cost), cd: g.flareCd > 0 ? g.flareCd / g.flareStat('cd') * 100 : 0 }));
         h.push(this.btn({ act: 'palette', key: 'B', icon: 'build', tip: '<h4>Build <kbd>B</kbd></h4>' }));
         h.push(this.btn({ act: 'deselect', icon: 'deselect', tip: '<h4>Deselect <kbd>Esc</kbd></h4>' }));
       } else {
