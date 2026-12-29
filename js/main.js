@@ -245,7 +245,7 @@ const App = {
       <li>Touch a <b>selected fighter and drag</b> to where the group should go; let go on a zombie to attack it. Taps and drags <b>attack-move</b>, so fighters stop to fight on the way. <b>Fight on / Just go</b> on the fighters' card switches that; use Just go to pull back.</li>
       <li>The <b>All</b> and <b>squad</b> buttons on the map's edge select squads: <b>hold</b> one to save the fighters you have selected, tap it to select them, tap twice to look at them. <b>Tap with two fingers</b> to deselect.</li>
       <li><b>Hold, then drag</b> to box-select fighters. <b>Double-tap</b> (or hold) a fighter to select all of that kind on screen.</li>
-      <li>To build, pick a building, <b>drag</b> its ghost into place (drag again for a wall line), then tap <b>✓ Place</b>.</li>
+      <li>To build, pick a building, <b>drag</b> its ghost into place, then tap <b>✓ Place</b>. For a wall or a row of spike pits, drag one piece to where it starts and tap <b>Start here</b>, then drag to where it ends and tap <b>✓ Place</b>.</li>
       <li>Research, upgrades and demolishing take a <b>second tap</b> to confirm; the first shows the cost.</li></ul>
       <h3>Controls</h3>
       <div class="keys">

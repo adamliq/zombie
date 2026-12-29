@@ -68,7 +68,8 @@ The game works on touchscreens. On a phone held sideways the commands sit down t
 | **All** / squad buttons on the map's edge | Tap to select, tap twice to look at them, hold to save the selected fighters as that squad |
 | Two-finger tap | Deselect |
 | Double-tap or hold a fighter | Select all of that kind on screen |
-| Building | Pick it, drag its ghost into place (drag again for a wall line), then tap **✓ Place** |
+| Building | Pick it, drag its ghost into place, then tap **✓ Place** |
+| Walls and spike pits | Drag one piece to where the line starts and tap **Start here**, then drag to where it ends and tap **✓ Place**. **Back** moves the start again |
 | Research, upgrades, demolish | Tap once to see the cost, tap again to confirm |
 
 On a touchscreen, taps and drags send fighters with an attack-move, so they stop to fight whatever they meet. The **Fight on / Just go** button on the fighters' card switches to a plain move, for pulling back.

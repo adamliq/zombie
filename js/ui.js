@@ -124,7 +124,17 @@ class UI {
       this.lastGroup = k; this.lastGroupT = now; this.cancelTarget(); this.select(ids);
     });
     sq.addEventListener('pointercancel', () => clearTimeout(this.sqT));
-    this.el('pb-go').onclick = () => { if (this.placing && BUILDINGS[this.placing]) { this.targetUp(); this.pbSig = ''; } };
+    // touch: walls and traps go in two steps; move one piece to the start and fix it, then drag out the line
+    this.el('pb-start').onclick = () => {
+      if (!this.placing || !BUILDINGS[this.placing] || !this.mouseW) return;
+      const a = this.ghostAnchor(this.mouseW); this.wallStart = a; this.drag = { x0: a.x, y0: a.y, line: true };
+      this.updateGhost(); this.pbSig = ''; Sound.play('click');
+    };
+    this.el('pb-back').onclick = () => { this.wallStart = null; this.drag = null; this.updateGhost(); this.pbSig = ''; };
+    this.el('pb-go').onclick = () => {
+      if (!this.placing || !BUILDINGS[this.placing]) return;
+      this.targetUp(); this.wallStart = null; this.drag = null; this.updateGhost(); this.pbSig = '';
+    };
     this.el('pb-x').onclick = () => { this.cancelTarget(); this.pbSig = ''; };
     const full = this.el('b-full');
     if (document.fullscreenEnabled) full.classList.add('can');
@@ -165,7 +175,8 @@ class UI {
       if (this.placing && BUILDINGS[this.placing]) {
         this.tdown.place = true; this.mouseS = { x: e.clientX, y: e.clientY }; this.mouseW = this.r.s2w(e.clientX, e.clientY);
         const d = BUILDINGS[this.placing];
-        if (d.wall || d.trap) this.targetDown(e); else { this.drag = null; this.updateGhost(); }
+        this.drag = (d.wall || d.trap) && this.wallStart ? { x0: this.wallStart.x, y0: this.wallStart.y, line: true } : null;
+        this.updateGhost();
         return;
       }
       // a finger that lands on a selected fighter steers the group: drag out to where they should go
@@ -379,11 +390,11 @@ class UI {
       this.ghostTiles = out;
     } else this.ghostTiles = [a];
   }
-  cancelTarget() { this.placing = null; this.drag = null; this.ghostTiles = null; this.armed = null; this.cmdSig = ''; this.cv.classList.remove('target'); }
+  cancelTarget() { this.placing = null; this.drag = null; this.wallStart = null; this.ghostTiles = null; this.armed = null; this.cmdSig = ''; this.cv.classList.remove('target'); }
   startPlacing(kind) {
     const d = BUILDINGS[kind];
     if (d && d.needs && !this.g.has(d.needs)) { this.err(`Needs ${RESEARCH[d.needs].name}. Research it at the Lantern Hall.`); return; }
-    this.placing = kind; this.drag = null; this.cv.classList.add('target'); this.cmdSig = '';
+    this.placing = kind; this.drag = null; this.wallStart = null; this.cv.classList.add('target'); this.cmdSig = '';
     if (this.touchMode) { this.mouseS = { x: this.cv.clientWidth * (innerWidth > innerHeight ? 0.42 : 0.5), y: this.cv.clientHeight * 0.48 }; this.mouseW = this.r.s2w(this.mouseS.x, this.mouseS.y); this.updateGhost(); }
     Sound.play('click');
   }
@@ -451,18 +462,23 @@ class UI {
   updatePlacebar() {
     const pb = this.el('placebar'), g = this.g, kind = this.placing;
     if (!this.touchMode || !kind) { if (!pb.hidden) pb.hidden = true; this.pbSig = ''; return; }
-    const d = BUILDINGS[kind]; let text, ok = false;
+    const d = BUILDINGS[kind]; let text, ok = false, line = false, step2 = false;
     if (d) {
       const tiles = this.ghostTiles || [];
       const good = tiles.filter(t => !g.placeError(kind, t.x, t.y)).length;
       const err = tiles.length && !good ? g.placeError(kind, tiles[0].x, tiles[0].y) : '';
       ok = good > 0;
-      text = err ? `<b class="bad">${err}</b>` : `${d.name}${tiles.length > 1 ? ` ×${good}` : ''}: drag to move${d.wall || d.trap ? ', drag again to draw a line' : ''}`;
+      line = !!(d.wall || d.trap); step2 = line && !!this.wallStart;
+      const what = `${d.name}${tiles.length > 1 ? ` ×${good}` : ''}`;
+      text = err ? `<b class="bad">${err}</b>` : !line ? `${what}: drag to move it` : step2 ? `${what}: drag to where it ends` : `${d.name}: drag to where it starts`;
     } else text = kind === 'amove' ? 'Tap where to attack-move' : kind === 'rally' ? 'Tap to set the rally point' : 'Tap where the flare should land';
-    const sig = kind + text + ok;
+    const sig = kind + text + ok + step2;
     if (sig === this.pbSig) return; this.pbSig = sig;
     this.el('pb-text').innerHTML = text;
-    const go = this.el('pb-go'); go.hidden = !d; go.disabled = !ok;
+    const go = this.el('pb-go'), st = this.el('pb-start');
+    st.hidden = !line || step2; st.disabled = false; // a line may start on an existing piece, to carry a wall on from its end
+    go.hidden = !d || (line && !step2); go.disabled = !ok;
+    this.el('pb-back').hidden = !step2;
     pb.hidden = false;
   }
   updateSquads() {
